@@ -1,9 +1,7 @@
 # PetraPay
 Video Demo: [https://vimeo.com/1245079217?share=copy&fl=sv&fe=ci](https://vimeo.com/1245079217?share=copy&fl=sv&fe=ci)
 
-Privacy-first, cross-chain invoicing for creators. A freelancer sends a payment link; the client pays with whatever they hold (USDC on Base, SOL, ETH, BTC, USDT on Tron and 100+ other assets); 
-
-The platform is non-custodial: it never holds keys or funds. It coordinates quotes and tracks their status.
+PetraPay is a non-custodial, Stripe-style payment gateway for Zcash. Customers pay with whatever they hold (USDC, USDT, ETH, SOL, BTC and 190+ other tokens on many chains), and the business receives shielded ZEC at a fresh Orchard address.
 
 ```
 Client wallet ──(USDC on Base)──▶ 1Click deposit address ──▶ NEAR Intents solvers ──▶ Orchard address (per invoice)
