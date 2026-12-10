@@ -105,6 +105,7 @@ export function LinkCheckout({ link, suggestedAmount, viewer }: { link: PublicLi
         />
       ) : stage === "review" && token ? (
         <ReviewStep
+          viewer={viewer}
           payee={link.creatorName}
           token={token}
           fetchPreview={(originAsset) => api<QuotePreviewDTO>(`/public/links/${link.id}/quote`, { body: { amount, originAsset } })}

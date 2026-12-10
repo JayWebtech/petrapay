@@ -155,6 +155,7 @@ export function Checkout({
         />
       ) : stage === "review" && token ? (
         <ReviewStep
+          viewer={viewer}
           payee={invoice.creatorName}
           token={token}
           fetchPreview={(originAsset) => api<QuotePreviewDTO>(`/public/invoices/${invoice.id}/quote`, { body: { originAsset, dry: true } })}

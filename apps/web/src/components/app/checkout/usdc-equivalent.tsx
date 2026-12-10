@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 /** CoinGecko: units of `currency` per USDC, or null while loading or unavailable. */
-function useFiatPerUsdc(currency: DisplayCurrency | null): number | null {
+export function useFiatPerUsdc(currency: DisplayCurrency | null): number | null {
   const [rate, setRate] = useState<{ currency: string; value: number } | null>(null);
   useEffect(() => {
     if (!currency) return;

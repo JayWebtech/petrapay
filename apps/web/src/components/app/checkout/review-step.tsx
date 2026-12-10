@@ -1,6 +1,6 @@
 "use client";
 
-import { chainMeta, formatAmount, formatUsd, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
+import { chainMeta, formatAmount, formatMoney, formatUsd, type DisplayCurrency, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
 import { ArrowRight, Wallet } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useToast } from "@/components/app/toaster";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { connectEvm } from "@/lib/wallets/evm";
 import { connectSolana } from "@/lib/wallets/solana";
 import { TokenCheck } from "./token-check";
+import { useFiatPerUsdc } from "./usdc-equivalent";
 import { StepHeader } from "./utils";
 
 const PREVIEW_REFRESH_MS = 30_000;
@@ -25,6 +26,7 @@ export function ReviewStep({
   commit,
   onChangeToken,
   onBack,
+  viewer,
 }: {
   payee: string;
   token: TokenDTO;
@@ -33,6 +35,8 @@ export function ReviewStep({
   commit: (originAsset: string, refundTo: string) => Promise<void>;
   onChangeToken: () => void;
   onBack: () => void;
+  /** The visitor's own currency, to show what they pay in it. */
+  viewer: DisplayCurrency | null;
 }) {
   const toast = useToast();
   const meta = chainMeta(token.blockchain);
@@ -64,6 +68,9 @@ export function ReviewStep({
 
   const current = quote?.assetId === token.assetId ? quote : null;
   const preview = current?.preview ?? null;
+  // What the customer sends, in their own money (USD already shows as $).
+  const rate = useFiatPerUsdc(viewer && viewer !== "USD" ? viewer : null);
+  const local = viewer && rate && preview ? formatMoney(Number(preview.amountInUsd) * rate, viewer) : null;
 
   const connect = async () => {
     try {
@@ -130,7 +137,10 @@ export function ReviewStep({
                 <span className="block text-xl font-semibold tracking-tight tabular">
                   {formatAmount(preview.amountInFormatted, 6)} {token.symbol}
                 </span>
-                <span className="text-xs text-muted-foreground tabular">≈ {formatUsd(preview.amountInUsd)} incl. fees</span>
+                <span className="text-xs text-muted-foreground tabular">
+                  ≈ {formatUsd(preview.amountInUsd)}
+                  {local ? <span className="font-medium text-foreground/70"> · about {local}</span> : null} incl. fees
+                </span>
               </span>
             </div>
             <div className="h-px bg-border" />
