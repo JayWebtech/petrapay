@@ -2,9 +2,14 @@
 
 **Price in your own currency. Get paid in any token. Receive USDC on Solana.**
 
-PetraPay is a non-custodial, Stripe-style payment gateway for small businesses, online stores and creators. A merchant prices an invoice, payment link or in-store sale in naira, euros, pesos or dollars. The customer pays with whatever they hold (SOL, ETH, BTC, USDT and 190+ tokens on many chains), or pays USDC on Solana directly with **Solana Pay**. The merchant always receives **USDC in their own Solana wallet**. PetraPay never holds funds or keys.
+PetraPay is a non-custodial, Stripe-style payment gateway for businesses of every size: shops and restaurants, online stores, SaaS products, freelancers and creators. Merchants get paid online and in person:
 
-Built for people new to crypto: the customer sees a normal checkout in the merchant's currency, a plain-English check of the token they're about to pay with, and the exact amount before anything is sent.
+- **Online:** invoices, reusable payment links, a hosted checkout, a developer API with webhooks, and an npm pay button any website can drop in.
+- **In person:** an Android **point-of-sale app** for payment terminals with a built-in printer. The cashier types the amount, the customer scans the QR with their phone and pays, and the terminal prints the receipt the moment the payment lands.
+
+Merchants price in their own currency: naira, euros, pesos, dollars and more. The customer pays with whatever they hold (SOL, ETH, BTC, USDT and 190+ tokens on many chains), or pays USDC on Solana directly with **Solana Pay**. The merchant always receives **USDC in their own Solana wallet**. PetraPay never holds funds or keys.
+
+Built for people new to crypto: the customer sees a normal checkout in the merchant's currency and their own, a plain-English check of the token they're about to pay with, and the exact amount before anything is sent.
 
 | Checkout with Solana Pay | Token check before paying | Merchant dashboard |
 | --- | --- | --- |
