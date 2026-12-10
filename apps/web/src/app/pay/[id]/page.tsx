@@ -2,6 +2,7 @@ import { formatMoney, type PublicInvoiceDTO } from "@petrapay/shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
+import { viewerCurrency } from "@/lib/viewer-currency";
 import { Checkout } from "./checkout";
 
 async function load(id: string) {
@@ -26,5 +27,5 @@ export default async function PayPage({ params, searchParams }: PageProps<"/pay/
   const invoice = await load(id);
   if (!invoice) notFound();
   // Payment links hand over with ?method=solana when the payer chose Solana Pay.
-  return <Checkout initial={invoice} initialView={method === "solana" ? "solana" : "choose"} />;
+  return <Checkout initial={invoice} initialView={method === "solana" ? "solana" : "choose"} viewer={await viewerCurrency()} />;
 }

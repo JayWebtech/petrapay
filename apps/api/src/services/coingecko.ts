@@ -1,4 +1,4 @@
-import { toBaseUnits, type Currency, type TokenCheckDTO, type TokenDTO } from "@petrapay/shared";
+import { toBaseUnits, type Currency, type DisplayCurrency, type TokenCheckDTO, type TokenDTO } from "@petrapay/shared";
 import { env } from "../env.ts";
 import { HttpError } from "../lib/http.ts";
 
@@ -27,8 +27,8 @@ async function cg<T>(path: string, ttlMs: number): Promise<T> {
 
 // ---------- Fiat → USDC ----------
 
-/** How many units of `currency` one USDC is worth (e.g. 1365.01 NGN). */
-export async function fiatPerUsdc(currency: Currency): Promise<number> {
+/** How many units of a fiat currency one USDC is worth (e.g. 1365.01 NGN). */
+export async function fiatPerUsdc(currency: Currency | DisplayCurrency): Promise<number> {
   const vs = currency.toLowerCase();
   const data = await cg<{ "usd-coin"?: Record<string, number> }>(`/simple/price?ids=usd-coin&vs_currencies=${vs}`, 60_000);
   const rate = data["usd-coin"]?.[vs];

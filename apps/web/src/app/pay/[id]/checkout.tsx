@@ -1,6 +1,6 @@
 "use client";
 
-import { USDC_SOLANA_ASSET_ID, type PublicInvoiceDTO, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
+import { USDC_SOLANA_ASSET_ID, type DisplayCurrency, type PublicInvoiceDTO, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
 import { ArrowLeft, Clock, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ChooseStep } from "@/components/app/checkout/choose-step";
@@ -24,7 +24,16 @@ const TERMINAL_FAIL = ["REFUNDED", "FAILED", "EXPIRED"];
 
 type View = "choose" | "review" | "solana";
 
-export function Checkout({ initial, initialView = "choose" }: { initial: PublicInvoiceDTO; initialView?: "choose" | "solana" }) {
+export function Checkout({
+  initial,
+  initialView = "choose",
+  viewer,
+}: {
+  initial: PublicInvoiceDTO;
+  initialView?: "choose" | "solana";
+  /** The visitor's own currency, for "about £55 for you". */
+  viewer: DisplayCurrency | null;
+}) {
   const { tokens } = useTokens();
   const [invoice, setInvoice] = useState(initial);
   const [view, setView] = useState<View>(initialView);
@@ -94,7 +103,7 @@ export function Checkout({ initial, initialView = "choose" }: { initial: PublicI
 
   return (
     <CheckoutFrame
-      panel={<InvoicePanel invoice={invoice} />}
+      panel={<InvoicePanel invoice={invoice} viewer={viewer} />}
       stage={stage}
       overlay={
         <TokenSelector

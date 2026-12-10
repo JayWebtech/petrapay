@@ -1,6 +1,6 @@
 "use client";
 
-import { USDC_SOLANA_ASSET_ID, type LinkCheckoutDTO, type PublicLinkDTO, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
+import { USDC_SOLANA_ASSET_ID, type DisplayCurrency, type LinkCheckoutDTO, type PublicLinkDTO, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
 import { PauseCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +25,7 @@ type Step = "details" | "choose" | "review";
  * picks how to pay, and only then is an invoice created for them. From there the regular
  * invoice checkout at /pay/<id> takes over, which is also their receipt.
  */
-export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; suggestedAmount?: string }) {
+export function LinkCheckout({ link, suggestedAmount, viewer }: { link: PublicLinkDTO; suggestedAmount?: string; viewer: DisplayCurrency | null }) {
   const router = useRouter();
   const toast = useToast();
   const { tokens } = useTokens();
@@ -73,7 +73,7 @@ export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; s
 
   return (
     <CheckoutFrame
-      panel={<LinkPanel link={link} amount={amount} />}
+      panel={<LinkPanel link={link} amount={amount} viewer={viewer} />}
       stage={stage}
       overlay={
         <TokenSelector

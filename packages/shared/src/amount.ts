@@ -1,3 +1,5 @@
+import type { DisplayCurrency } from "./fiat.ts";
+
 /** Decimal-string <-> base-unit conversion without floating point. */
 
 export function toBaseUnits(value: string, decimals: number): bigint {
@@ -60,7 +62,7 @@ export const CURRENCY_NAMES: Record<Currency, string> = {
   PHP: "Philippine peso",
 };
 
-export function formatMoney(value: string | number, currency: Currency): string {
+export function formatMoney(value: string | number, currency: Currency | DisplayCurrency): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (!Number.isFinite(n)) return "—";
   return n.toLocaleString("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 });

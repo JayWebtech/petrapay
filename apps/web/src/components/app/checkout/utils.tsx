@@ -91,16 +91,3 @@ export function OrDivider({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-/** "≈ 69.61 USDC" under a local-currency price, with CoinGecko credited for the rate. */
-export function UsdcEquivalent({ currency, usdc }: { currency: Currency; usdc: number | null }) {
-  if (currency === "USD" || !usdc) return null;
-  return (
-    <p className="mt-1.5 text-sm text-muted-foreground tabular">
-      ≈ {usdc.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC · rate by{" "}
-      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-        CoinGecko
-      </a>
-    </p>
-  );
-}

@@ -2,6 +2,7 @@ import { formatMoney, type PublicLinkDTO } from "@petrapay/shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
+import { viewerCurrency } from "@/lib/viewer-currency";
 import { LinkCheckout } from "./link-checkout";
 
 async function load(id: string) {
@@ -26,5 +27,5 @@ export default async function LinkPage({ params, searchParams }: PageProps<"/l/[
   const { amount } = await searchParams;
   const link = await load(id);
   if (!link) notFound();
-  return <LinkCheckout link={link} suggestedAmount={typeof amount === "string" ? amount : undefined} />;
+  return <LinkCheckout link={link} suggestedAmount={typeof amount === "string" ? amount : undefined} viewer={await viewerCurrency()} />;
 }

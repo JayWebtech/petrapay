@@ -1,16 +1,17 @@
 "use client";
 
-import { formatMoney, type PublicInvoiceDTO } from "@petrapay/shared";
+import { formatMoney, type DisplayCurrency, type PublicInvoiceDTO } from "@petrapay/shared";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { CheckoutPanel } from "@/components/app/checkout/panel";
-import { AmountHeading, UsdcEquivalent, amountLabel } from "@/components/app/checkout/utils";
+import { AmountHeading, amountLabel } from "@/components/app/checkout/utils";
+import { UsdcEquivalent } from "@/components/app/checkout/usdc-equivalent";
 import { formatDate } from "@/components/app/invoice-row";
 import { InvoiceStatusBadge, isOverdue } from "@/components/app/status-badge";
 import { cn } from "@/lib/utils";
 
 /** Who is asking, for what, and how much. Details fold away on small screens to keep the form in view. */
-export function InvoicePanel({ invoice }: { invoice: PublicInvoiceDTO }) {
+export function InvoicePanel({ invoice, viewer }: { invoice: PublicInvoiceDTO; viewer: DisplayCurrency | null }) {
   const [open, setOpen] = useState(false);
   // A link payment is a single line named after the link, so the breakdown would only repeat the title.
   const showItems = !(invoice.lineItems.length === 1 && invoice.lineItems[0]!.description === invoice.title);
@@ -26,7 +27,7 @@ export function InvoicePanel({ invoice }: { invoice: PublicInvoiceDTO }) {
         {invoice.testMode ? <span className="rounded-md bg-[#fff1e6] px-1.5 py-0.5 text-[11px] font-semibold text-[#9a3f00]">TEST</span> : null}
       </p>
       <AmountHeading currency={invoice.currency} amount={invoice.amount} className="mt-3 sm:mt-4" />
-      <UsdcEquivalent currency={invoice.currency} usdc={invoice.usdcDue ? Number(invoice.usdcDue) : null} />
+      <UsdcEquivalent currency={invoice.currency} usdc={invoice.usdcDue ? Number(invoice.usdcDue) : null} viewer={viewer} />
       <p className="mt-2 text-base leading-snug text-pretty text-foreground/80 sm:mt-3 sm:text-lg">{invoice.title}</p>
       {invoice.clientName || invoice.clientEmail ? (
         <p className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">

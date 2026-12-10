@@ -1,8 +1,8 @@
-import { depositTxSchema, payQuoteSchema } from "@petrapay/shared";
+import { depositTxSchema, isDisplayCurrency, payQuoteSchema } from "@petrapay/shared";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../db.ts";
 import { HttpError, notFound, parseBody } from "../lib/http.ts";
-import { checkToken } from "../services/coingecko.ts";
+import { checkToken, fiatPerUsdc } from "../services/coingecko.ts";
 import { isPastExpiry, toPublicInvoiceDTO } from "../services/invoices.ts";
 import { checkSolanaPay } from "../services/solana-pay.ts";
 import { emitCheckoutEvent } from "../services/webhooks.ts";
@@ -40,6 +40,16 @@ export async function publicRoutes(app: FastifyInstance) {
       return checkToken(token, Number(req.query.amount) || 0);
     },
   );
+
+  /** CoinGecko: how much one USDC is worth in a visitor's currency, for showing prices in their money. */
+  app.get<{ Params: { currency: string } }>("/public/fx/:currency", async (req, reply) => {
+    const currency = req.params.currency.toUpperCase();
+    if (!isDisplayCurrency(currency)) throw new HttpError(404, "Currency not supported");
+    const rate = await fiatPerUsdc(currency).catch(() => null);
+    if (!rate) throw new HttpError(503, "Rate unavailable");
+    reply.header("Cache-Control", "public, max-age=60");
+    return { currency, fiatPerUsdc: rate };
+  });
 
   app.get<{ Params: { id: string } }>("/public/invoices/:id", async (req) => {
     const invoice = await loadPayableInvoice(req.params.id);
