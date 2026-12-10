@@ -3,8 +3,8 @@ import { API_V1 } from "@/lib/public-config";
 
 export const EVENT_INFO: Record<WebhookEventType, string> = {
   "checkout.created": "A checkout was created: from your dashboard, the API, or a payment link.",
-  "checkout.processing": "The customer's payment arrived and is being converted to ZEC.",
-  "checkout.paid": "The payment settled to your shielded address. Fulfil the order.",
+  "checkout.processing": "The customer's payment arrived and is being converted to USDC.",
+  "checkout.paid": "USDC arrived in your Solana wallet. Fulfil the order.",
   "checkout.cancelled": "The checkout was cancelled.",
   "checkout.expired": "The checkout expired before it was paid.",
 };

@@ -1,48 +1,67 @@
 import { A, C, Callout, Code, H2, H3, List, P, Step, Steps, Table } from "../ui";
 
-export function Privacy() {
+export function Currencies() {
   return (
     <>
       <P>
-        PetraPay is built so that being paid doesn&apos;t expose your business. Here is exactly what stays private and what doesn&apos;t.
+        Price invoices, payment links, POS sales and API checkouts in your own currency. Customers still pay with any token, and you always receive
+        USDC on Solana. Rates come from the <A href="https://www.coingecko.com/en/api">CoinGecko API</A>.
       </P>
 
-      <H2>What stays private</H2>
-      <List>
-        <li>
-          <strong>Your balance and spending.</strong> Payments land in the Orchard shielded pool. Nobody can see how much you hold or where you send it.
-        </li>
-        <li>
-          <strong>Links between payments.</strong> Every checkout uses a fresh address from your pool, so two payments can&apos;t be tied to the same
-          merchant on-chain.
-        </li>
-        <li>
-          <strong>Your identity.</strong> No email, password or KYC. Your account is a key derived from your recovery phrase.
-        </li>
-        <li>
-          <strong>Private data.</strong> Private notes and payment-link form answers are encrypted in the browser. The server only stores ciphertext.
-        </li>
-      </List>
-
-      <H2>What is public</H2>
+      <H2>Supported currencies</H2>
       <Table
-        head={["Data", "Who can see it"]}
+        head={["Code", "Currency"]}
         rows={[
-          ["Customer's payment", "The customer's transfer on their own chain is public, as it is with any payment from a transparent chain."],
-          ["Deposit addresses", "Each quote uses a one-time deposit address. It isn't linked to your Zcash wallet."],
-          ["Withdrawal amount", "The ZEC you send for a withdrawal is visible on-chain; where it came from stays shielded."],
-          ["Invoice page", "Anyone with the link sees what's on it: title, items, amount and the optional client name."],
+          ["USD", "US dollar (1 USD = 1 USDC, no conversion)"],
+          ["EUR", "Euro"],
+          ["GBP", "British pound"],
+          ["CAD", "Canadian dollar"],
+          ["AUD", "Australian dollar"],
+          ["MYR", "Malaysian ringgit"],
+          ["NGN", "Nigerian naira"],
+          ["PHP", "Philippine peso"],
         ]}
       />
 
-      <H2>What PetraPay knows</H2>
-      <P>
-        The server stores what it needs to run your checkouts: amounts, titles, statuses, the shielded address each one pays and your optional client
-        names and emails. It never holds funds, never sees your wallet&apos;s keys and never asks for a viewing key.
-      </P>
-      <Callout type="tip">
-        For the strongest privacy, keep your pool topped up so addresses are never reused, and pay out from your wallet within the shielded pool.
+      <H2>How the conversion works</H2>
+      <Steps>
+        <Step title="You price in your currency">
+          <P>
+            For example, an invoice for <C>₦15,000</C>. That&apos;s what your customer sees first.
+          </P>
+        </Step>
+        <Step title="PetraPay converts at the live rate">
+          <P>
+            When the customer opens the checkout, PetraPay asks CoinGecko what one USDC is worth in naira and converts the price, rounding up to the cent
+            so you never receive less. The result is shown next to your price: <C>10.99 USDC</C>.
+          </P>
+        </Step>
+        <Step title="The amount is held for a few minutes">
+          <P>
+            The USDC amount is held for 10 minutes, so the Solana Pay QR and token quotes don&apos;t change while the customer is paying. After that it
+            refreshes at the current rate.
+          </P>
+        </Step>
+      </Steps>
+      <Callout type="note">
+        Totals must be worth at least 1 USDC. In USD that&apos;s checked when you create the invoice; in other currencies when the customer pays, at the
+        live rate.
       </Callout>
+
+      <H2>Token checks</H2>
+      <P>
+        When a customer picks a token to pay with, the checkout looks it up with CoinGecko&apos;s onchain data before they commit, and explains the result
+        in one sentence:
+      </P>
+      <Table
+        head={["Result", "What the customer sees"]}
+        rows={[
+          ["Deep liquidity", "Plenty of liquidity for this payment: the swap is safe."],
+          ["Enough", "Liquidity comfortably covers this payment."],
+          ["Thin", "A warning that the swap may cost more or be refunded, with a nudge towards a stablecoin."],
+          ["Solana risk flags", "For smaller Solana tokens, whether the issuer can still mint more or freeze balances."],
+        ]}
+      />
     </>
   );
 }
@@ -51,7 +70,7 @@ export function Fees() {
   return (
     <>
       <P>
-        You receive the full amount of the checkout. The network costs of converting the customer&apos;s token into ZEC are built into the quote they
+        You receive the full amount of the checkout. The network costs of converting the customer&apos;s token into USDC are built into the quote they
         see, so there are no surprises on either side.
       </P>
 
@@ -64,7 +83,7 @@ export function Fees() {
 
       <H2>What you receive</H2>
       <P>
-        Exactly the checkout&apos;s ZEC amount (for a USD checkout, ZEC worth that many dollars at quote time), delivered to your shielded address.
+        Exactly the checkout&apos;s USDC amount (for other currencies, converted at the live CoinGecko rate), delivered to your Solana wallet.
       </P>
 
       <H3>Platform fee</H3>
@@ -72,11 +91,11 @@ export function Fees() {
         An instance can charge a small platform fee, added to the customer&apos;s quote and shown in it. Self-hosted instances choose their own, or none.
       </P>
 
-      <H2>Paying with ZEC directly</H2>
-      <P>Customers paying shielded ZEC directly pay only the Zcash network fee, a fraction of a cent.</P>
+      <H2>Paying with Solana Pay</H2>
+      <P>Customers paying USDC on Solana directly pay only the Solana network fee, a fraction of a cent.</P>
 
-      <H2>Withdrawals</H2>
-      <P>A withdrawal&apos;s quote shows exactly what you&apos;ll receive after swap and network fees.</P>
+      <H2>Conversions</H2>
+      <P>A conversion&apos;s quote shows exactly what you&apos;ll receive after swap and network fees.</P>
     </>
   );
 }
@@ -115,7 +134,9 @@ export function SelfHosting() {
               ["APP_ORIGIN", "Your web app's URL, e.g. https://pay.example.com. Used for CORS and checkout URLs."],
               ["COOKIE_SECURE", "true in production."],
               ["APP_FEE_BPS", "Optional platform fee in basis points (0–400). Needs APP_FEE_RECIPIENT."],
-              ["WORKER_ENABLED", "Runs the background worker that tracks payments and delivers webhooks."],
+              ["WORKER_ENABLED", "Runs the background worker that tracks payments, finds Solana Pay payments and delivers webhooks."],
+              ["SOLANA_RPC_URL", "Solana RPC used to find Solana Pay payments. Use a provider URL in production."],
+              ["COINGECKO_API_KEY", "CoinGecko API key for currency rates and token checks (COINGECKO_PLAN: demo or pro)."],
             ]}
           />
         </Step>
@@ -166,21 +187,22 @@ pnpm dev`,
 }
 
 const FAQ: [string, React.ReactNode][] = [
-  ["Do my customers need Zcash?", "No. They pay with whatever they hold, such as USDC, ETH, SOL or BTC, from any wallet or exchange. Only you receive ZEC."],
-  ["Does PetraPay ever hold my money?", "No. Payments go from the customer, through the swap network, straight to your own Zcash wallet."],
+  ["Do my customers need USDC?", "No. They pay with whatever they hold, such as SOL, ETH, BTC or USDT, from any wallet or exchange. Only you receive USDC."],
+  ["Does PetraPay ever hold my money?", "No. Payments go from the customer, through the swap network or Solana Pay, straight to your own Solana wallet."],
   ["How long does a payment take?", "Usually a few minutes from when the customer sends their token, depending on their chain's confirmation time."],
   [
     "What if a customer sends the wrong amount?",
     "If the payment can't complete, it's refunded automatically to the refund address the customer gave. Nothing gets stuck with PetraPay.",
   ],
-  ["Which Zcash wallets work?", "Any wallet that gives unified addresses with an Orchard receiver, such as Zashi."],
+  ["Which wallets work?", "Any Solana wallet that can hold USDC, such as Phantom, Solflare, Backpack or a Ledger."],
+  ["Can I price in naira or euros?", <>Yes, in eight currencies. See <A href="/docs/currencies">Local currencies</A>.</>],
   [
     "I lost my recovery phrase. Can you restore my account?",
     "No. There's no email or password to reset. Your funds are safe in your own wallet, but you'll need a new account.",
   ],
   ["Can I accept payments on my website?", <>Yes. Use the <A href="/docs/api">API</A> to create checkouts and <A href="/docs/webhooks">webhooks</A> to fulfil orders.</>],
   ["Is there a test mode?", <>Yes, for POS terminals. See <A href="/docs/testing">Testing</A>.</>],
-  ["Can I issue refunds?", "Send the customer ZEC or any token from your own wallet, or use a withdrawal to send a token to their address."],
+  ["Can I issue refunds?", "Send the customer USDC from your own wallet, or use a conversion to send another token to their address."],
 ];
 
 export function Faq() {

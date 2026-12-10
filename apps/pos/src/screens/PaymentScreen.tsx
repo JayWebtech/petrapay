@@ -20,7 +20,7 @@ const QR_PAD = 12;
 
 /**
  * Show the customer the QR and follow the sale live. The customer pays on their
- * own phone (any token, or shielded ZEC); the till just polls the server.
+ * own phone (any token, or USDC with Solana Pay); the till just polls the server.
  */
 export function PaymentScreen({ id, initial }: { id: string; initial?: Sale }) {
   const nav = useNav();
@@ -231,7 +231,7 @@ function QrBlock({ sale, qr }: { sale: Sale; qr: string | null }) {
 
       <FadeIn delay={220} style={styles.payPill}>
         <Icon name="shield-check" size={18} color={colors.primary} />
-        <T v="label">Any token, or shielded ZEC</T>
+        <T v="label">Any token, or Solana Pay</T>
       </FadeIn>
 
       {/* {sale.testMode ? (
@@ -242,17 +242,9 @@ function QrBlock({ sale, qr }: { sale: Sale; qr: string | null }) {
         </FadeIn>
       ) : null} */}
 
-      {sale.customerReportedZec ? (
-        <FadeIn delay={240} style={{ alignSelf: 'stretch', marginTop: space.md }}>
-          <Banner tone="warning" title="Customer says they paid in ZEC">
-            {statusHint(sale)}
-          </Banner>
-        </FadeIn>
-      ) : (
-        <FadeIn delay={260}>
-          <T v="small" style={styles.qrHint}>{statusHint(sale)}</T>
-        </FadeIn>
-      )}
+      <FadeIn delay={260}>
+        <T v="small" style={styles.qrHint}>{statusHint(sale)}</T>
+      </FadeIn>
     </>
   );
 }
@@ -330,7 +322,7 @@ function PaidView({
             {money(shown, sale.currency)}
           </T>
           {sale.received ? (
-            <T v="small" style={{ marginTop: space.xs }}>{sale.received.zec} ZEC received, shielded</T>
+            <T v="small" style={{ marginTop: space.xs }}>{sale.received.usdc} USDC received</T>
           ) : null}
           <T v="label" style={{ marginTop: space.lg, textAlign: 'center' }}>{statusHint(sale)}</T>
         </FadeIn>
@@ -342,9 +334,9 @@ function PaidView({
               {sale.paidWith ? (
                 <KeyValue label="Paid with" value={`${sale.paidWith.amount} ${sale.paidWith.symbol} on ${chainName(sale.paidWith.chain)}`} />
               ) : (
-                <KeyValue label="Paid with" value="Shielded ZEC" />
+                <KeyValue label="Paid with" value="Solana Pay (USDC)" />
               )}
-              {sale.received ? <KeyValue label="You received" value={`${sale.received.zec} ZEC`} /> : null}
+              {sale.received ? <KeyValue label="You received" value={`${sale.received.usdc} USDC`} /> : null}
               <KeyValue label="Time" value={shortTime(sale.paidAt ?? sale.createdAt)} />
             </Card>
           </Disclosure>

@@ -1,150 +1,101 @@
-# PetraPay
-Video Demo: [https://vimeo.com/1245079217?share=copy&fl=sv&fe=ci](https://vimeo.com/1245079217?share=copy&fl=sv&fe=ci)
+# PetraPay (Solana edition)
 
-Privacy-first, cross-chain invoicing for creators. A freelancer sends a payment link; the client pays with whatever they hold (USDC on Base, SOL, ETH, BTC, USDT on Tron and 100+ other assets); 
+**Price in your own currency. Get paid in any token. Receive USDC on Solana.**
 
-The platform is non-custodial: it never holds keys or funds. It coordinates quotes and tracks their status.
+PetraPay is a non-custodial, Stripe-style payment gateway for small businesses, online stores and creators. A merchant prices an invoice, payment link or in-store sale in naira, euros, pesos or dollars. The customer pays with whatever they hold (SOL, ETH, BTC, USDT and 190+ tokens on many chains), or pays USDC on Solana directly with **Solana Pay**. The merchant always receives **USDC in their own Solana wallet**. PetraPay never holds funds or keys.
 
-```
-Client wallet ──(USDC on Base)──▶ 1Click deposit address ──▶ NEAR Intents solvers ──▶ Orchard address (per invoice)
-                                  (signed quote, refundable)                          in the creator's Zashi wallet
-```
+Built for people new to crypto: the customer sees a normal checkout in the merchant's currency, a plain-English check of the token they're about to pay with, and the exact amount before anything is sent.
 
-## Demo
+| Checkout with Solana Pay | Token check before paying | Merchant dashboard |
+| --- | --- | --- |
+| ![Solana Pay checkout for a naira invoice](docs/screenshots/solana-pay-checkout.jpg) | ![Paying with SOL: live quote and CoinGecko liquidity check](docs/screenshots/token-check-review.jpg) | ![Invoices priced in naira](docs/screenshots/dashboard-invoices.jpg) |
 
-[![Watch the PetraPay demo](https://vumbnail.com/1245079217.jpg)](https://vimeo.com/1245079217)
+## How CoinGecko API is used
 
-▶️ **[Watch the full demo on Vimeo →](https://vimeo.com/1245079217)**
+CoinGecko data drives two decisions in every payment ([`apps/api/src/services/coingecko.ts`](apps/api/src/services/coingecko.ts)):
+
+1. **Local-currency pricing.** Merchants price in USD, EUR, GBP, CAD, AUD, MYR, NGN or PHP. When a customer opens a checkout, PetraPay calls **`/simple/price?ids=usd-coin&vs_currencies=…`** to get the value of one USDC in that currency, converts the price to USDC (rounding up to the cent, so the merchant never receives less), and holds that amount on the checkout for 10 minutes so the Solana Pay QR and swap quotes don't move while the customer pays. Example: ₦95,000.00 ≈ 69.60 USDC. Payment links get the same rate for live estimates as the customer types an amount.
+2. **Token checks before paying.** When a customer picks a token, the checkout calls **`/onchain/networks/{network}/tokens/{address}/pools`** (liquidity across the token's top pools), **`/onchain/networks/{network}/tokens/{address}`** (price) and, on Solana, **`/onchain/networks/solana/tokens/{address}/info`** (mint and freeze authority). The result is one sentence: "SOL has $6.5B of liquidity, plenty for this payment", or "Only $626 of SWEAT liquidity: the swap may cost more than quoted, or be refunded. A stablecoin is safer."
+
+Responses are cached briefly (60 s for rates, 2–5 min for pools). CoinGecko is credited next to every rate and check it powers, following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide).
+
+## How Solana is used
+
+- **Settlement in USDC on Solana.** Every payment, whatever the customer paid with, is delivered as USDC to the merchant's Solana wallet. Cross-chain payments use signed, refundable swap quotes whose destination is USDC on Solana and the merchant's wallet; PetraPay verifies each quote's signature and recipient before showing a deposit address.
+- **Solana Pay with automatic detection.** Each checkout gets its own Solana Pay **reference key**. The checkout shows a Solana Pay transfer request (`solana:<merchant>?amount=…&spl-token=<USDC mint>&reference=…`) as a QR for mobile wallets, plus a one-tap button for browser wallets (Phantom, Solflare, Backpack) that builds the USDC transfer with the reference attached. The API finds the payment with `getSignaturesForAddress(reference)`, then checks with `getTransaction` that USDC actually landed in the merchant's wallet in a successful transaction and covers the amount. Each transaction can pay only one checkout. See [`apps/api/src/services/solana-pay.ts`](apps/api/src/services/solana-pay.ts).
+- **Wallet connection.** Merchants can set their payout wallet by connecting it; conversions (USDC to any token) are sent from the merchant's own wallet.
 
 ## Features
 
-**Creators**
-- Account = an ed25519 key derived from a 12-word recovery phrase. No email, password, or wallet linkage. The key lives in the browser as a non-extractable WebCrypto key.
-- **Shielded address pool.** Paste unified addresses from Zashi. Each invoice takes a fresh one, so the payments NEAR Intents' public explorer shows can't be linked to each other.
-- Invoices in USD or ZEC with line items, due dates, notes and a shareable link + QR. Open invoices can be edited; the total is frozen while a client holds a live quote for it.
-- **Bill to:** optional client name and email, shown on the payment page. "Email invoice" opens the creator's own mail app with the link.
-- **End-to-end encrypted client notes.** The private "client" field is AES-GCM encrypted in the browser with a key derived from the recovery phrase. The server stores only `enc1:…` ciphertext.
-- **Payment links** (`/l/<id>`): reusable links with a fixed price or a payer-chosen amount (optional min/max and suggested amounts), plus up to 8 custom form fields (text, email, phone, long text, dropdown). Each payer's checkout becomes its own invoice on a fresh shielded address. Answers are sealed in the payer's browser to the creator's X25519 key (derived from the recovery phrase; `box1:` = ephemeral ECDH + HKDF-SHA256 + AES-GCM), so the server only stores ciphertext. Links can be paused.
-- Live dashboard: shielded ZEC received, outstanding, 30-day chart, payment attempts per invoice.
-- **Withdrawals:** swap ZEC → any token on any NEAR Intents chain. The UI shows a ZIP-321 QR for Zashi; refunds go back to a shielded address.
+- **Invoices** with line items, due dates and client details, in any supported currency, editable while unpaid.
+- **Payment links** (fixed price or customer chooses), with custom form fields encrypted in the customer's browser.
+- **Hosted checkout**: 190+ tokens with live quotes, or Solana Pay for USDC on Solana.
+- **Point of sale**: an Android app for payment terminals with a built-in printer ([`apps/pos`](apps/pos)). The cashier types an amount in the shop's currency, the customer scans and pays, and the receipt prints.
+- **Developer API and webhooks**: secret keys, a Stripe-style REST API, idempotency and signed webhooks, plus the [`petrapay`](https://www.npmjs.com/package/petrapay) npm package for a drop-in pay button.
+- **Conversions**: swap USDC from your wallet to any token on any supported chain.
+- **No email or password**: accounts are keys derived from a 12-word recovery phrase that stays in the browser.
 
-**Merchants (API)**
-- **Secret API keys** (`pp_sk_…`), shown once and stored as SHA-256 hashes; create and revoke them under Dashboard → Developers.
-- **Public REST API** at `/api/v1` (Stripe-style: snake_case objects, `starting_after` pagination, `{ error: { type, message, param } }` errors, `Idempotency-Key` on POSTs). Create checkouts with an amount or line items, your own `reference` and `metadata`, the customer's name/email, `success_url` / `cancel_url` (with `{CHECKOUT_ID}`), and an expiry; list, retrieve and cancel them; manage payment links.
-- **Hosted checkout**: redirect customers to the checkout's `url`; after paying they're sent back to `success_url`.
-- **Signed webhooks** (`checkout.created`, `.processing`, `.paid`, `.cancelled`, `.expired`) with an HMAC-SHA256 `PetraPay-Signature` header, retries with backoff for about two days, a delivery log with payloads, resend, and test events. Webhook URLs must be public https addresses (private/loopback targets are blocked unless `WEBHOOK_ALLOW_PRIVATE=true`).
-- Full reference with code samples at `/docs`.
+## What was built from 1 December
 
-**Point of sale (Android)**
-- `apps/pos`: a React Native app for Android payment terminals (e.g. Senraise H10 with a built-in printer). Pair it with a one-time code from Dashboard → Point of sale; the cashier types an amount, the customer scans and pays with any token or shielded ZEC, and the terminal prints the receipt. Terminal tokens can only ring up and view that terminal's sales. See [apps/pos/README.md](apps/pos/README.md).
+PetraPay started in September 2026 as a Zcash payment gateway (invoices, payment links, checkout, merchant API, webhooks, POS app and npm SDK all predate December). For this hackathon, everything below is new on the [`solana`](https://github.com/JayWebtech/petrapay/tree/solana) branch:
 
-**Payers**
-- Pick any token from 100+ assets. See a live quote (amount, USD value, ETA) before committing.
-- One-click **Pay with wallet** for EVM chains (MetaMask, Rabby…) and Solana (Phantom, Solflare, Backpack), or scan an EIP-681 / Solana Pay / BIP-21 QR, or copy the address.
-- Progress tracker (deposit → swap → delivered), resumable after reload, with refund handling.
-- **Pay in ZEC directly** via a ZIP-321 QR to the invoice's shielded address.
+- **Settlement moved to USDC on Solana**: merchant Solana wallet, swaps that deliver USDC on Solana, conversions from USDC, a new database migration.
+- **Solana Pay**: per-checkout reference keys, the Solana Pay QR and browser-wallet payment, and on-chain detection in the API (worker sweep plus on-demand checks from the checkout page).
+- **CoinGecko integration**: local-currency pricing in eight currencies with live, held rates, and token liquidity/authority checks shown to customers before they pay.
+- Dashboard, checkout, POS app, docs and landing page updated for all of the above, with tests for Solana Pay detection and currency conversion.
 
-## Privacy model
+## Run it locally
 
-| Visible publicly | Stays private |
-| --- | --- |
-| The payer's deposit on their own chain | The creator's shielded balance and total earnings |
-| A NEAR Intents swap into ZEC for a single-use shielded recipient | Which invoices belong to the same creator |
-| For withdrawals: the ZEC amount sent to the bridge's one-time transparent address | Where ZEC goes after it lands, and the client list |
-
-What the PetraPay server knows: invoice titles, amounts and line items (the payer page needs them), the creator's display name and address pool, and payers' refund addresses. It does **not** know client names (end-to-end encrypted), creators' identities, or anything about their wallets beyond the receiving addresses they upload.
-
-Set `ONECLICK_CONFIDENTIALITY=basic|advanced` (requires a 1Click partner JWT) to route swaps through **Confidential Intents**, which also breaks the link between the payer's deposit and the ZEC delivery on NEAR Intents itself.
-
-### How ZEC settlement works (verified against the live API)
-
-The NEAR Intents docs list ZEC as "transparent only", but the 1Click API currently **accepts unified addresses with an Orchard receiver** as ZEC recipients, including Orchard-only ones. It rejects Sapling-only unified addresses and raw `zs` addresses. PetraPay decodes every unified address in the browser and on the server (bech32m + F4Jumble per ZIP-316, tested against the official vectors) and only accepts ones with an Orchard receiver. This was verified with dry and live quotes, not yet with a funded end-to-end payment.
-
-## Architecture
-
-```
-packages/shared   Zcash address decoding (ZIP-316), ZIP-321 URIs, amount math, chain metadata, zod schemas, DTO types
-apps/api          Fastify + Prisma 7 + Postgres. Auth, invoices, address pool, 1Click quotes, status worker
-apps/web          Next.js 16 (App Router) + Tailwind v4 + beUI components. Landing, dashboard, checkout
-```
-
-- **1Click integration** (`apps/api/src/services/oneclick.ts`) uses the official `@defuse-protocol/one-click-sdk-typescript`. Every quote's signature is checked with `verifyQuoteSignature`, and the echoed request (recipient, assets, refund address) must match what was asked for before a deposit address is shown.
-- Invoice payments are `EXACT_OUTPUT` quotes, so the creator receives the exact ZEC amount (USD invoices convert at 1Click's ZEC price when the payer requests the quote). Withdrawals are `EXACT_INPUT`.
-- A **background worker** (`apps/api/src/worker.ts`) polls `/v0/status` for open deposit addresses and moves invoices through `OPEN → PROCESSING → PAID`. Payment pages also refresh on read. It's safe to run several API instances.
-- Address pool assignment uses `SELECT … FOR UPDATE SKIP LOCKED`, so concurrent invoices never share a fresh address.
-- The web app proxies `/api/*` to the API, so the session cookie (`httpOnly`, `SameSite=Lax`) stays first-party.
-
-## Getting started
-
-Requirements: Node ≥ 20.19, pnpm 9, and Postgres 15+. `pnpm db:up` starts a local Postgres in Docker for development; any other Postgres works too (point `DATABASE_URL` at it).
+Requirements: Node.js 20.19+, pnpm 9, PostgreSQL 15+.
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env
+cp apps/api/.env.example apps/api/.env        # set DATABASE_URL and COINGECKO_API_KEY
 cp apps/web/.env.example apps/web/.env.local
-pnpm db:up          # or use your own Postgres
 pnpm db:migrate
-pnpm dev            # API on :4000, web on :3000
+pnpm dev                                       # API on :4000, web on :3000
 ```
 
-Open http://localhost:3000, create an account, add a few unified addresses from Zashi (Receive → copy, repeat), and create an invoice.
+Open http://localhost:3000, create an account, add your Solana wallet under **Wallet**, then create an invoice priced in, say, NGN. Open its link to see the checkout: pick a token to see a live quote and CoinGecko's token check, or choose **Pay with Solana Pay** and scan with a Solana wallet.
 
-> There is no NEAR Intents testnet. Quotes and deposit addresses are real mainnet ones; test with small amounts.
-
-### Configuration (`apps/api/.env`)
+Environment variables are documented in [`apps/api/.env.example`](apps/api/.env.example) and [`apps/web/.env.example`](apps/web/.env.example). The ones specific to this edition:
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres connection string |
-| `APP_ORIGIN` | Web origin, for CORS |
-| `ONECLICK_JWT` | Partner JWT from [partners.near-intents.org](https://partners.near-intents.org). Without it, 1Click adds a 0.25% fee |
-| `ONECLICK_CONFIDENTIALITY` | `public` (default), `basic` or `advanced`. Non-public needs `ONECLICK_JWT` |
-| `SLIPPAGE_BPS` | Quote slippage in basis points (default 100) |
-| `APP_FEE_BPS` / `APP_FEE_RECIPIENT` | Optional platform fee and the NEAR account that receives it |
-| `POLL_INTERVAL_MS` / `WORKER_ENABLED` | Status worker cadence / toggle |
-| `WEBHOOK_ALLOW_PRIVATE` | `true` allows http and private/loopback webhook URLs, for testing locally. Off by default; never enable it in production |
+| `COINGECKO_API_KEY` | CoinGecko API key (rates and token checks) |
+| `COINGECKO_PLAN` | `demo` or `pro` (selects the API host and key header) |
+| `SOLANA_RPC_URL` | Solana RPC used to find Solana Pay payments; use a provider URL in production |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | Solana RPC for the browser-wallet payment button |
 
-Web: `API_URL` (where `/api` is proxied) and `NEXT_PUBLIC_SOLANA_RPC_URL` (use a real RPC provider in production; the public endpoint rate-limits browsers).
+Never commit real keys: `.env` files are git-ignored.
+
+> The Solana edition needs **its own database**. Its migration refuses to run on a database that already holds Zcash invoices or payment links.
 
 ### Tests
 
 ```bash
-pnpm test        # shared: ZIP-316 vectors, amounts; api: auth, address pool, privacy, settlement state
-pnpm typecheck
+DATABASE_URL="postgresql://…/petrapay_test" pnpm --filter @petrapay/api test
+pnpm --filter @petrapay/shared test
 ```
 
-API tests run against a separate `petrapay_test` database, created and migrated automatically.
+The API suite covers wallets, Solana Pay detection (including underpayments, failed transactions and one transaction paying two checkouts), currency conversion and rate holding, settlement, payment links, the merchant API, webhooks and the POS.
 
-### Deploying
+## Project layout
 
-Anyone can run their own instance; creators' funds never touch the operator. No Docker needed.
-
-**Web (Vercel).** Set the project's root directory to `apps/web`; `apps/web/vercel.json` installs only the web app and the shared package. Set `API_URL` to the API's URL (it's baked in at build time, so redeploy after changing it) and `NEXT_PUBLIC_SOLANA_RPC_URL`.
-
-**API (any Node host: Railway, Render, Fly, a VPS).** On Railway, `railway.json` at the repo root sets these commands for you. Elsewhere, from the repo root:
-
-```bash
-# Build
-pnpm install --frozen-lockfile --filter @petrapay/api... && pnpm build:api
-# Start: applies pending migrations, then runs the API and the status worker
-pnpm start:api
+```
+apps/api          Fastify API, Prisma/PostgreSQL, background worker (swaps, Solana Pay, webhooks)
+apps/web          Next.js web app: landing page, dashboard, hosted checkout, docs (/docs)
+apps/pos          React Native Android point-of-sale app
+packages/shared   Solana helpers (address checks, Solana Pay URIs, references), amount math, schemas, DTO types
+packages/petrapay-js  The `petrapay` npm package: drop-in pay button and popup checkout
 ```
 
-Set the API's environment on the host (not in a committed file): `DATABASE_URL`, `APP_ORIGIN` (the web URL), `COOKIE_SECURE=true`, `ONECLICK_JWT` and the rest of the table above. It listens on `PORT`. The host or proxy in front of the API must set `X-Forwarded-For`: the Next.js `/api` rewrite passes it through but doesn't add it, and the API's per-IP rate limits depend on it. Only the web app needs to reach the API.
+## Limits
 
-## Known limitations and next steps
-
-- **Payer refund address is required** for cross-chain payments (1Click refunds on the origin chain). Connecting a wallet fills it in automatically.
-- **Direct ZEC payments can't be auto-confirmed.** Shielded transfers are invisible without a viewing key, so the payer taps "I've sent it" and the creator marks the invoice paid. A future option: let the creator register an Orchard *incoming* viewing key in a local-only scanner.
-- **Withdrawals send to a transparent bridge address**, so that one amount is public (its shielded origin is not).
-- Invoice content (title, line items) is readable by the server. A next step is encrypting it with a key carried in the link's URL fragment, so only the creator and the payer can read it.
-- Reusable payment links (tip jars, fixed-price products) and email/webhook notifications aren't built yet.
-- EVM "Pay with wallet" uses the injected provider (`window.ethereum`). Adding WalletConnect would cover mobile wallets.
-
-## Contributing
-
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and report security issues privately as described there.
+- **Manual transfers can't be matched.** A Solana Pay payment must carry the checkout's reference, so the checkout offers a QR and a wallet button rather than a copyable address.
+- **Rates are held for 10 minutes.** After that, a checkout's USDC amount refreshes at the current rate; Solana Pay payments within 2% of the amount shown are accepted, to absorb rate movement between scanning and paying.
+- **The detection sweep polls RPC per open checkout.** Fine at hackathon scale; a high-volume deployment should use a webhook or streaming RPC feed.
 
 ## License
 
-[MIT](LICENSE) © 2026 Jethro Adamu
+[MIT](LICENSE)

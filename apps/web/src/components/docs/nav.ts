@@ -17,9 +17,9 @@ export const DOCS: DocGroup[] = [
   {
     title: "Getting started",
     pages: [
-      { slug: "", title: "Introduction", description: "Accept payments in any token and receive shielded Zcash, without holding anyone's funds." },
+      { slug: "", title: "Introduction", description: "Price in your currency, accept any token and receive USDC on Solana, without holding anyone's funds." },
       { slug: "quickstart", title: "Quickstart", description: "Go from a new account to your first paid checkout in five minutes.", keywords: ["setup", "start", "begin"] },
-      { slug: "concepts", title: "How PetraPay works", description: "Checkouts, shielded addresses, quotes and settlement, explained.", keywords: ["architecture", "settlement", "swap"] },
+      { slug: "concepts", title: "How PetraPay works", description: "Checkouts, your wallet, quotes, Solana Pay and settlement, explained.", keywords: ["architecture", "settlement", "swap"] },
     ],
   },
   {
@@ -29,7 +29,7 @@ export const DOCS: DocGroup[] = [
       { slug: "payment-links", title: "Payment links", description: "One reusable link for products, tips and donations, with custom form fields.", keywords: ["donation", "tip", "product", "form"] },
       { slug: "checkout", title: "The checkout", description: "What your customers see, and every way they can pay.", keywords: ["customer", "pay", "wallet", "qr"] },
       { slug: "point-of-sale", title: "Point of sale", description: "Take in-person payments on an Android terminal and print receipts.", keywords: ["pos", "terminal", "receipt", "printer", "h10", "store"] },
-      { slug: "withdrawals", title: "Withdrawals", description: "Convert your ZEC to any token, on any supported chain.", keywords: ["cash out", "off-ramp", "convert"] },
+      { slug: "withdrawals", title: "Conversions", description: "Convert your USDC to any token, on any supported chain.", keywords: ["cash out", "off-ramp", "convert"] },
     ],
   },
   {
@@ -47,7 +47,7 @@ export const DOCS: DocGroup[] = [
   {
     title: "Resources",
     pages: [
-      { slug: "privacy", title: "Privacy model", description: "What stays private, what is public, and why.", keywords: ["shielded", "orchard", "security"] },
+      { slug: "currencies", title: "Local currencies", description: "Price in EUR, NGN, PHP and more, with live CoinGecko rates and token checks.", keywords: ["coingecko", "rate", "fx", "naira", "euro", "liquidity"] },
       { slug: "fees", title: "Fees", description: "What customers pay and what you receive.", keywords: ["pricing", "cost"] },
       { slug: "self-hosting", title: "Self-hosting", description: "Run your own PetraPay instance.", keywords: ["deploy", "railway", "vercel", "open source"] },
       { slug: "faq", title: "FAQ", description: "Answers to common questions." },

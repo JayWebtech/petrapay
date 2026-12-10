@@ -1,7 +1,7 @@
 "use client";
 
 import { chainMeta, formatAmount, formatUsd, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
-import { ArrowRight, Lock, Wallet } from "lucide-react";
+import { ArrowRight, Wallet } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useToast } from "@/components/app/toaster";
 import { TokenIcon } from "@/components/app/token-icon";
@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { connectEvm } from "@/lib/wallets/evm";
 import { connectSolana } from "@/lib/wallets/solana";
+import { TokenCheck } from "./token-check";
 import { StepHeader } from "./utils";
 
 const PREVIEW_REFRESH_MS = 30_000;
@@ -136,8 +137,8 @@ export function ReviewStep({
             <div className="flex justify-between gap-4">
               <span className="text-muted-foreground">{payee} receives</span>
               <span className="inline-flex items-center gap-1.5 font-medium tabular">
-                <Lock className="size-3.5 text-primary" />
-                {formatAmount(preview.amountOutFormatted, 6)} ZEC
+                <TokenIcon symbol="USDC" chain="sol" size={16} />
+                {formatAmount(preview.amountOutFormatted, 2)} USDC
               </span>
             </div>
             <div className="flex justify-between gap-4">
@@ -147,6 +148,7 @@ export function ReviewStep({
           </div>
         ) : null}
       </div>
+      <TokenCheck assetId={token.assetId} usdc={preview?.amountOutFormatted ?? null} />
 
       <div className="mt-6">
         <div className="mb-2 flex items-center justify-between">

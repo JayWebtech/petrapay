@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
-  "description": "Privacy-first cross-chain invoicing for creators. Get paid in any token, settle to shielded ZEC.",
+  "description": "Payments for businesses and creators: price in your currency, accept any token, settle to USDC on Solana.",
   "packageManager": "pnpm@9.15.9",
   "engines": {
     "node": ">=20.19"

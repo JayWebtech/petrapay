@@ -1,6 +1,6 @@
 "use client";
 
-import { formatAmount, formatUsd, type InvoiceDTO } from "@petrapay/shared";
+import { formatMoney, type InvoiceDTO } from "@petrapay/shared";
 import { FileText, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,16 +13,10 @@ import { InvoicePill } from "./ui";
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 function Amount({ invoice }: { invoice: InvoiceDTO }) {
-  if (invoice.currency === "USD") {
-    return (
-      <>
-        <span className="font-semibold">{formatUsd(invoice.amount)}</span> <span className="text-xs text-muted-foreground">USD</span>
-      </>
-    );
-  }
   return (
     <>
-      <span className="font-semibold">{formatAmount(invoice.amount, 6)}</span> <span className="text-xs text-muted-foreground">ZEC</span>
+      <span className="font-semibold">{formatMoney(invoice.amount, invoice.currency)}</span>{" "}
+      <span className="text-xs text-muted-foreground">{invoice.currency}</span>
     </>
   );
 }

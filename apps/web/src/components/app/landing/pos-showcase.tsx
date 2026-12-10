@@ -52,7 +52,7 @@ export function PosShowcase() {
           <span>PAID</span>
         </p>
         <p className="my-2 border-t border-dashed border-[#c9c7d8]" />
-        <p className="text-center">Paid privately with PetraPay</p>
+        <p className="text-center">Paid with PetraPay</p>
       </div>
 
       {/* Terminal */}
@@ -78,7 +78,7 @@ export function PosShowcase() {
             </span>
           </div>
           <p className="mx-auto mt-4 flex w-fit items-center gap-1.5 rounded-full bg-[#eef1fd] px-3 py-1.5 text-xs font-medium text-primary">
-            <Lock className="size-3.5" /> Any token, or shielded ZEC
+            <Lock className="size-3.5" /> Any token, or Solana Pay
           </p>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 px-1" aria-hidden="true">

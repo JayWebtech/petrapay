@@ -26,8 +26,8 @@ const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 const STEPS = [
   { icon: Zap, title: "Client pays on their chain", body: "A signed quote gives them a one-time deposit address. Any token, any wallet or exchange." },
-  { icon: LogoMark, title: "Solvers compete to fill it", body: "Market makers race to swap it into ZEC at the best price. No bridges to babysit." },
-  { icon: ShieldCheck, title: "It lands shielded", body: "ZEC arrives in your Orchard pool at an address only that invoice ever used." },
+  { icon: LogoMark, title: "Solvers compete to fill it", body: "Market makers race to swap it into USDC at the best price. No bridges to babysit." },
+  { icon: ShieldCheck, title: "It lands in your wallet", body: "USDC arrives on Solana, in your own wallet. Paying in USDC on Solana already? Solana Pay skips the swap." },
 ];
 
 export function Flow() {
@@ -40,7 +40,7 @@ export function Flow() {
           eyebrow=""
           title={
             <>
-              One link. Any chain. <Accent>Shielded on arrival.</Accent>
+              One link. Any chain. <Accent>USDC on arrival.</Accent>
             </>
           }
           body="PetraPay requests a signed quote from a decentralized swap network. Funds move straight from your client's wallet to yours. Nothing sits with us."
@@ -136,13 +136,13 @@ export function Flow() {
               <div className="flex items-center justify-between text-xs text-white/60">
                 <span>Your wallet</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#f5deb0]/15 px-2 py-0.5 text-[#f5deb0]">
-                  <Lock className="size-3" /> Orchard
+                  <Lock className="size-3" /> Solana
                 </span>
               </div>
               <p className="mt-4 text-2xl font-semibold tracking-tight tabular">
-                ●●●●●● <span className="text-base text-white/60">ZEC</span>
+                +250.00 <span className="text-base text-white/60">USDC</span>
               </p>
-              <p className="mt-1 text-xs text-white/50">Invisible to block explorers</p>
+              <p className="mt-1 text-xs text-white/50">Straight to your wallet, no custody</p>
             </div>
           </div>
         </Reveal>

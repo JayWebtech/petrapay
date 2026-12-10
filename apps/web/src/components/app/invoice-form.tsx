@@ -1,17 +1,17 @@
 "use client";
 
-import { createInvoiceSchema, formatAmount, formatUsd, type InvoiceDTO, type UpdateInvoiceInput } from "@petrapay/shared";
+import { createInvoiceSchema, formatMoney, type Currency, type InvoiceDTO, type UpdateInvoiceInput } from "@petrapay/shared";
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/app/auth-provider";
+import { CurrencySelect } from "@/components/app/currency-select";
 import { PageHeader } from "@/components/app/dash/ui";
 import { FieldLabel, TextField, fieldClass, textareaClass } from "@/components/app/field";
 import { useToast } from "@/components/app/toaster";
 import { StatefulButton, type ButtonState } from "@/components/motion/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -28,8 +28,7 @@ function toDateInput(iso: string | null): string {
 }
 
 /**
- * Why the total can't change right now, if it can't: a client is holding a quote for it,
- * or said they already paid it in ZEC.
+ * Why the total can't change right now, if it can't: a client is holding a quote for it.
  */
 export function priceLock(invoice: InvoiceDTO, now = Date.now()): string | null {
   const live = invoice.swaps.find((s) => s.status === "PENDING_DEPOSIT" && new Date(s.deadline).getTime() > now);
@@ -37,7 +36,6 @@ export function priceLock(invoice: InvoiceDTO, now = Date.now()): string | null 
     const until = new Date(live.deadline).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     return `Your client has a live quote for this total, so line items and currency are locked until ${until}.`;
   }
-  if (invoice.payerMarkedPaidAt) return "Your client reported paying this total in ZEC. Check your wallet before changing the amount.";
   return null;
 }
 
@@ -65,7 +63,7 @@ export function InvoiceForm({ invoice }: InvoiceFormProps) {
   const [clientName, setClientName] = useState(invoice?.clientName ?? "");
   const [clientEmail, setClientEmail] = useState(invoice?.clientEmail ?? "");
   const [description, setDescription] = useState(invoice?.description ?? "");
-  const [currency, setCurrency] = useState<"USD" | "ZEC">(invoice?.currency ?? "USD");
+  const [currency, setCurrency] = useState<Currency>(invoice?.currency ?? "USD");
   const [dueDate, setDueDate] = useState(toDateInput(invoice?.dueDate ?? null));
   const [lines, setLines] = useState<Line[]>(() =>
     invoice ? invoice.lineItems.map((l) => newLine({ description: l.description, quantity: String(l.quantity), unitAmount: l.unitAmount })) : [newLine()],
@@ -122,13 +120,13 @@ export function InvoiceForm({ invoice }: InvoiceFormProps) {
     }
   };
 
-  if (!editing && me && me.totalAddresses === 0) {
+  if (!editing && me && !me.solanaAddress) {
     return (
       <div className="card mx-auto max-w-lg p-8 text-center">
-        <h1 className="text-xl font-semibold">Add a shielded address first</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Invoices settle directly to your Zcash wallet. Add a unified address (u1…) from Zashi so we know where to send funds.</p>
-        <Link href="/dashboard/addresses" className="btn-solid mt-6 h-10 rounded-xl px-5 text-sm font-semibold">
-          Add addresses
+        <h1 className="text-xl font-semibold">Add your Solana wallet first</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Payments arrive in your own Solana wallet as USDC. Add its address so we know where to send funds.</p>
+        <Link href="/dashboard/wallet" className="btn-solid mt-6 h-10 rounded-xl px-5 text-sm font-semibold">
+          Add wallet
         </Link>
       </div>
     );
@@ -139,7 +137,7 @@ export function InvoiceForm({ invoice }: InvoiceFormProps) {
       <div className="min-w-0 space-y-6">
         <PageHeader
           title={editing ? `Edit invoice #${String(invoice.number).padStart(3, "0")}` : "New invoice"}
-          description={editing ? "Changes show up on the payment page right away. The link stays the same." : "Your client picks how to pay. You receive shielded ZEC."}
+          description={editing ? "Changes show up on the payment page right away. The link stays the same." : "Your client pays with any token. You receive USDC on Solana."}
         />
 
         <div className="card space-y-4 p-5">
@@ -177,12 +175,7 @@ export function InvoiceForm({ invoice }: InvoiceFormProps) {
           <legend className="sr-only">Line items</legend>
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium">Line items</p>
-            <Tabs value={currency} onValueChange={(v) => !locked && setCurrency(v as "USD" | "ZEC")} variant="segment">
-              <TabsList>
-                <TabsTrigger value="USD">USD</TabsTrigger>
-                <TabsTrigger value="ZEC">ZEC</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <CurrencySelect value={currency} onChange={setCurrency} disabled={!!locked} />
           </div>
           {locked ? (
             <p className="mt-4 flex items-start gap-2 rounded-xl bg-[#fff4e0] p-3 text-xs leading-relaxed text-[#8a5300]">
@@ -262,11 +255,11 @@ export function InvoiceForm({ invoice }: InvoiceFormProps) {
       <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
         <div className="card p-5">
           <p className="text-sm text-muted-foreground">Total</p>
-          <p className="mt-1 text-3xl font-semibold tracking-tight tabular">{currency === "USD" ? formatUsd(total) : `${formatAmount(total, 8)} ZEC`}</p>
+          <p className="mt-1 text-3xl font-semibold tracking-tight tabular">{formatMoney(total, currency)}</p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {currency === "USD"
-              ? "Your client pays the USD value in any token. You receive ZEC worth this amount at the moment they pay."
-              : "You receive exactly this much ZEC. Your client pays its value in any token."}
+              ? "Your client pays with any token. You receive exactly this many USDC."
+              : `Your client pays with any token. You receive its value in USDC, converted at the live ${currency} rate from CoinGecko when they pay.`}
           </p>
           <div className="mt-5">
             <FieldLabel htmlFor="due">Due date (optional)</FieldLabel>
@@ -289,14 +282,6 @@ export function InvoiceForm({ invoice }: InvoiceFormProps) {
           ) : null}
           {errors.lineItems ? <p className="mt-2 text-xs text-destructive">{errors.lineItems}</p> : null}
         </div>
-        {!editing && me && me.freshAddresses === 0 ? (
-          <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700">
-            No fresh shielded addresses left, so this invoice will reuse your default one.{" "}
-            <Link href="/dashboard/addresses" className="underline">
-              Add more
-            </Link>
-          </p>
-        ) : null}
       </aside>
     </form>
   );

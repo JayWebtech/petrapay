@@ -1,7 +1,5 @@
 import {
-  ZEC_ASSET_ID,
   createLinkSchema,
-  formatZats,
   linkCheckoutSchema,
   linkQuoteSchema,
   updateLinkSchema,
@@ -19,6 +17,7 @@ import { INVOICE_INCLUDE, createInvoice, discardInvoice, toInvoiceDTO, toPublicI
 import { checkPrecision, createPaymentLink, updatePaymentLink } from "../services/links.ts";
 import { getToken } from "../services/oneclick.ts";
 import { emitCheckoutEvent } from "../services/webhooks.ts";
+import { fiatPerUsdc } from "../services/coingecko.ts";
 import { previewPayment, quoteInvoicePayment } from "../services/payments.ts";
 
 /** The amount a payer may pay through this link, or a 400 explaining why not. */
@@ -53,21 +52,20 @@ function toLinkDTO(link: PaymentLink, stats: LinkStats): PaymentLinkDTO {
 async function statsFor(linkIds: string[]): Promise<Map<string, LinkStats>> {
   const rows = await prisma.invoice.findMany({
     where: { linkId: { in: linkIds } },
-    select: { linkId: true, status: true, receivedZats: true, receivedUsd: true },
+    select: { linkId: true, status: true, receivedUsdc: true },
   });
-  const out = new Map<string, { started: number; paid: number; zats: bigint; usd: number }>();
-  for (const id of linkIds) out.set(id, { started: 0, paid: 0, zats: 0n, usd: 0 });
+  const out = new Map<string, { started: number; paid: number; usdc: number }>();
+  for (const id of linkIds) out.set(id, { started: 0, paid: 0, usdc: 0 });
   for (const r of rows) {
     const s = out.get(r.linkId!)!;
     s.started += 1;
     if (r.status === "PAID") {
       s.paid += 1;
-      s.zats += r.receivedZats ?? 0n;
-      s.usd += Number(r.receivedUsd ?? 0);
+      s.usdc += Number(r.receivedUsdc ?? 0);
     }
   }
   return new Map(
-    [...out].map(([id, s]) => [id, { started: s.started, paid: s.paid, receivedZec: formatZats(s.zats), receivedUsd: s.usd.toFixed(2) }]),
+    [...out].map(([id, s]) => [id, { started: s.started, paid: s.paid, receivedUsdc: s.usdc.toFixed(2) }]),
   );
 }
 
@@ -86,7 +84,7 @@ export async function linkRoutes(app: FastifyInstance) {
     const body = parseBody(createLinkSchema, req);
     const link = await createPaymentLink(creator, body);
     reply.status(201);
-    return toLinkDTO(link, { started: 0, paid: 0, receivedZec: "0", receivedUsd: "0.00" });
+    return toLinkDTO(link, { started: 0, paid: 0, receivedUsdc: "0.00" });
   });
 
   app.get<{ Params: { id: string } }>("/links/:id", async (req): Promise<PaymentLinkDetailDTO> => {
@@ -128,7 +126,7 @@ async function loadPublicLink(id: string) {
 export async function publicLinkRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/public/links/:id", async (req): Promise<PublicLinkDTO> => {
     const link = await loadPublicLink(req.params.id);
-    const zec = await getToken(ZEC_ASSET_ID).catch(() => undefined);
+    const rate = link.currency === "USD" ? 1 : await fiatPerUsdc(link.currency).catch(() => null);
     return {
       id: link.id,
       title: link.title,
@@ -141,9 +139,9 @@ export async function publicLinkRoutes(app: FastifyInstance) {
       presets: link.presets as string[],
       fields: link.fields as LinkField[],
       active: link.active,
-      creatorName: link.creator.displayName ?? "A PetraPay creator",
+      creatorName: link.creator.displayName ?? "A PetraPay merchant",
       boxPublicKey: link.creator.boxPublicKey,
-      zecPriceUsd: zec?.priceUsd ?? null,
+      fiatPerUsdc: rate,
     };
   });
 
@@ -152,12 +150,8 @@ export async function publicLinkRoutes(app: FastifyInstance) {
     const link = await loadPublicLink(req.params.id);
     if (!link.active) throw new HttpError(409, "This link is no longer accepting payments.");
     validateAmount(link, body.amount);
-    // A preview never executes, so any of the creator's addresses stands in for the fresh one checkout will assign.
-    const address =
-      (await prisma.shieldedAddress.findFirst({ where: { creatorId: link.creatorId, isDefault: true } })) ??
-      (await prisma.shieldedAddress.findFirst({ where: { creatorId: link.creatorId } }));
-    if (!address) throw new HttpError(409, "This creator hasn't finished setting up payments yet.");
-    return previewPayment({ originAsset: body.originAsset, currency: link.currency, amount: body.amount, recipient: address.address });
+    if (!link.creator.solanaAddress) throw new HttpError(409, "This merchant hasn't finished setting up payments yet.");
+    return previewPayment({ originAsset: body.originAsset, amount: body.amount, currency: link.currency, recipient: link.creator.solanaAddress });
   });
 
   app.post<{ Params: { id: string } }>(
@@ -188,7 +182,7 @@ export async function publicLinkRoutes(app: FastifyInstance) {
       });
       const withCreator = { ...invoice, creator: link.creator };
 
-      if (body.method === "zec") {
+      if (body.method === "solana_pay") {
         void emitCheckoutEvent(invoice.id, "checkout.created");
         reply.status(201);
         return { invoice: await toPublicInvoiceDTO(withCreator), swap: null };
@@ -200,7 +194,7 @@ export async function publicLinkRoutes(app: FastifyInstance) {
         reply.status(201);
         return { invoice: await toPublicInvoiceDTO(withCreator), swap: swap as LinkCheckoutDTO["swap"] };
       } catch (err) {
-        // No payment started, so don't leave an empty invoice holding one of the creator's fresh addresses.
+        // No payment started, so don't leave an empty invoice behind.
         await discardInvoice(invoice);
         throw err;
       }

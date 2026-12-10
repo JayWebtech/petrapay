@@ -4,7 +4,6 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import { env } from "./env.ts";
 import { HttpError } from "./lib/http.ts";
-import { addressRoutes } from "./routes/addresses.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { developerRoutes } from "./routes/developers.ts";
 import { posDashboardRoutes, terminalRoutes } from "./routes/pos.ts";
@@ -49,7 +48,6 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(authRoutes);
   await app.register(publicRoutes);
   await app.register(publicLinkRoutes);
-  await app.register(addressRoutes);
   await app.register(invoiceRoutes);
   await app.register(linkRoutes);
   await app.register(withdrawalRoutes);

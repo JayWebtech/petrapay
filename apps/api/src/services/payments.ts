@@ -1,7 +1,8 @@
-import { ZEC_ASSET_ID, fromBaseUnits, quoteDeadline, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
-import { prisma, type Invoice, type ShieldedAddress } from "../db.ts";
+import { USDC_SOLANA_ASSET_ID, fromBaseUnits, quoteDeadline, type Currency, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
+import { prisma, type Invoice } from "../db.ts";
 import { HttpError } from "../lib/http.ts";
-import { MIN_ZEC_OUT_ZATS, invoiceZats, isPastExpiry } from "./invoices.ts";
+import { usdcForAmount } from "./coingecko.ts";
+import { isPastExpiry, lockUsdcDue, usdcBaseUnits } from "./invoices.ts";
 import { QuoteRequest, requestQuote, requireToken, type QuoteResponse } from "./oneclick.ts";
 import { createSwap, toSwapDTO } from "./swaps.ts";
 
@@ -24,49 +25,48 @@ function toPreview(response: QuoteResponse): QuotePreviewDTO {
 }
 
 async function payableToken(originAsset: string): Promise<TokenDTO> {
-  if (originAsset === ZEC_ASSET_ID) throw new HttpError(400, "Pay ZEC directly to the shielded address instead.");
+  if (originAsset === USDC_SOLANA_ASSET_ID) throw new HttpError(400, "Pay USDC on Solana directly with Solana Pay instead.");
   return requireToken(originAsset);
 }
 
-/** EXACT_OUTPUT quote: the payer covers fees, the creator receives exactly `zats`. */
-async function quoteToZec(p: { origin: TokenDTO; zats: bigint; recipient: string; refundTo?: string; dry: boolean }) {
-  if (p.zats < MIN_ZEC_OUT_ZATS) throw new HttpError(400, "Amount is below the 0.001 ZEC bridge minimum.");
+/** EXACT_OUTPUT quote: the payer covers fees, the merchant receives exactly `usdc` (base units) on Solana. */
+async function quoteToUsdc(p: { origin: TokenDTO; usdc: bigint; recipient: string; refundTo?: string; dry: boolean }) {
+  if (p.usdc < 1_000_000n) throw new HttpError(400, "The total is below the 1 USDC minimum.");
   // Dry quotes without a refund address use a placeholder Intents account; nothing is executed.
   const placeholderRefund = p.dry && !p.refundTo;
   return requestQuote({
     dry: p.dry,
     swapType: QuoteRequest.swapType.EXACT_OUTPUT,
     originAsset: p.origin.assetId,
-    destinationAsset: ZEC_ASSET_ID,
-    amount: p.zats,
+    destinationAsset: USDC_SOLANA_ASSET_ID,
+    amount: p.usdc,
     recipient: p.recipient,
     refundTo: placeholderRefund ? "intents.near" : p.refundTo!,
     refundType: placeholderRefund ? QuoteRequest.refundType.INTENTS : QuoteRequest.refundType.ORIGIN_CHAIN,
     deadline: quoteDeadline(p.origin.blockchain),
   }).catch((err: unknown) => {
     const min = err instanceof HttpError ? (err.details as { minBaseUnits?: string } | undefined)?.minBaseUnits : undefined;
-    if (min) throw new HttpError(400, `Amount is below the bridge minimum for this route (min ${fromBaseUnits(min, 8)} ZEC).`);
+    if (min) throw new HttpError(400, `Amount is below the minimum for this route (min ${fromBaseUnits(min, 6)} USDC).`);
     throw err;
   });
 }
 
 /** Non-binding quote for paying `amount` of an invoice or link, before any invoice exists. */
-export async function previewPayment(p: { originAsset: string; currency: "USD" | "ZEC"; amount: string; recipient: string }): Promise<QuotePreviewDTO> {
+export async function previewPayment(p: { originAsset: string; amount: string; currency: Currency; recipient: string }): Promise<QuotePreviewDTO> {
   const origin = await payableToken(p.originAsset);
-  const { zats } = await invoiceZats({ currency: p.currency, amount: p.amount });
-  return toPreview(await quoteToZec({ origin, zats, recipient: p.recipient, dry: true }));
+  const usdc = usdcBaseUnits(await usdcForAmount(p.amount, p.currency));
+  return toPreview(await quoteToUsdc({ origin, usdc, recipient: p.recipient, dry: true }));
 }
 
 /** Dry preview or a live deposit address for paying an invoice with `originAsset`. */
 export async function quoteInvoicePayment(
-  invoice: Invoice & { address: ShieldedAddress },
+  invoice: Invoice,
   body: { originAsset: string; refundTo?: string; dry: boolean },
 ): Promise<QuotePreviewDTO | SwapDTO> {
   if (invoice.status === "PAID") throw new HttpError(409, "This invoice has already been paid.");
   if (invoice.status === "CANCELLED") throw new HttpError(409, "This invoice was cancelled by the creator.");
   if (invoice.status === "EXPIRED" || (invoice.status === "OPEN" && isPastExpiry(invoice))) throw new HttpError(409, "This checkout has expired.");
   const origin = await payableToken(body.originAsset);
-  const { zats } = await invoiceZats(invoice);
   if (!body.dry && !body.refundTo) throw new HttpError(400, `Enter your ${origin.symbol} refund address`);
 
   if (!body.dry) {
@@ -84,7 +84,8 @@ export async function quoteInvoicePayment(
     if (existing) return toSwapDTO(existing);
   }
 
-  const response = await quoteToZec({ origin, zats, recipient: invoice.address.address, refundTo: body.refundTo, dry: body.dry });
+  const usdc = usdcBaseUnits(await lockUsdcDue(invoice));
+  const response = await quoteToUsdc({ origin, usdc, recipient: invoice.recipient, refundTo: body.refundTo, dry: body.dry });
   if (body.dry) return toPreview(response);
 
   const swap = await createSwap({ kind: "INVOICE_PAYMENT", creatorId: invoice.creatorId, invoiceId: invoice.id, swapType: "EXACT_OUTPUT", response });

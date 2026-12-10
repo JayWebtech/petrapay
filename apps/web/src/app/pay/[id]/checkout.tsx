@@ -1,6 +1,6 @@
 "use client";
 
-import { ZEC_ASSET_ID, type PublicInvoiceDTO, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
+import { USDC_SOLANA_ASSET_ID, type PublicInvoiceDTO, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
 import { ArrowLeft, Clock, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ChooseStep } from "@/components/app/checkout/choose-step";
@@ -18,13 +18,13 @@ import { DepositStep } from "./deposit-step";
 import { InvoicePanel } from "./invoice-panel";
 import { PaidState } from "./paid-state";
 import { TestPayment } from "./test-payment";
-import { ZecDirect } from "./zec-direct";
+import { SolanaPay } from "./solana-pay";
 
 const TERMINAL_FAIL = ["REFUNDED", "FAILED", "EXPIRED"];
 
-type View = "choose" | "review" | "zec";
+type View = "choose" | "review" | "solana";
 
-export function Checkout({ initial, initialView = "choose" }: { initial: PublicInvoiceDTO; initialView?: "choose" | "zec" }) {
+export function Checkout({ initial, initialView = "choose" }: { initial: PublicInvoiceDTO; initialView?: "choose" | "solana" }) {
   const { tokens } = useTokens();
   const [invoice, setInvoice] = useState(initial);
   const [view, setView] = useState<View>(initialView);
@@ -101,7 +101,7 @@ export function Checkout({ initial, initialView = "choose" }: { initial: PublicI
           open={selectorOpen}
           onClose={() => setSelectorOpen(false)}
           tokens={tokens ?? []}
-          exclude={[ZEC_ASSET_ID]}
+          exclude={[USDC_SOLANA_ASSET_ID]}
           selectedId={token?.assetId}
           onSelect={pick}
           estimate={(t) => estimateIn(t, usd)}
@@ -157,8 +157,8 @@ export function Checkout({ initial, initialView = "choose" }: { initial: PublicI
           onChangeToken={() => setSelectorOpen(true)}
           onBack={() => setView("choose")}
         />
-      ) : stage === "zec" ? (
-        <ZecDirect invoice={invoice} onBack={() => setView("choose")} />
+      ) : stage === "solana" ? (
+        <SolanaPay invoice={invoice} onPaid={setInvoice} onBack={() => setView("choose")} />
       ) : (
         <>
           {invoice.testMode && invoice.status === "OPEN" ? <TestPayment invoice={invoice} onPaid={setInvoice} /> : null}
@@ -168,7 +168,7 @@ export function Checkout({ initial, initialView = "choose" }: { initial: PublicI
             tokens={tokens}
             onPick={pick}
             onBrowse={() => setSelectorOpen(true)}
-            onZec={() => setView("zec")}
+            onSolanaPay={() => setView("solana")}
             onBack={backToStore}
             backLabel={`Back to ${invoice.creatorName}`}
           />

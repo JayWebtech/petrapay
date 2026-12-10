@@ -1,6 +1,6 @@
 # petrapay
 
-Add a **Pay with PetraPay** button to any website. Customers pay with any token they hold (USDC, ETH, SOL, BTC and 190+ more), and you receive **shielded Zcash**. Non-custodial: funds go straight to your own wallet.
+Add a **Pay with PetraPay** button to any website. Customers pay with any token they hold (USDC, ETH, SOL, BTC and 190+ more), and you receive **USDC on Solana**. Non-custodial: funds go straight to your own wallet.
 
 - Works with any site: React/Next.js component, `<petrapay-button>` web component, or plain JavaScript
 - Opens the hosted checkout in a popup, so customers never leave your page
@@ -98,7 +98,7 @@ await WebBrowser.openBrowserAsync(checkoutUrl({ paymentId: "YOUR_LINK_ID", amoun
 | `autoClose` | `number \| false` | `2500` | Closes the popup this many ms after payment |
 | `baseUrl` | `string` | `https://www.petrapay.xyz` | For self-hosted instances |
 | `onCreated` | `(payment) => void` | | A checkout was created for this customer |
-| `onProcessing` | `(payment) => void` | | Payment arrived, converting to ZEC |
+| `onProcessing` | `(payment) => void` | | Payment arrived, converting to USDC |
 | `onSuccess` | `(payment) => void` | | Payment complete |
 | `onClose` | `({ paid, last }) => void` | | The popup was closed |
 | `onError` | `(error) => void` | | The checkout couldn't be opened |

@@ -1,7 +1,7 @@
 "use client";
 
-import { chainMeta, formatAmount, formatUsd, type InvoiceDTO, type StatsDTO } from "@petrapay/shared";
-import { ArrowRight, ArrowUpRight, Check, FileText, Lock, Plus, Shield, User } from "lucide-react";
+import { chainMeta, formatAmount, formatUsd, shortAddress, type InvoiceDTO, type StatsDTO } from "@petrapay/shared";
+import { ArrowRight, ArrowUpRight, Check, FileText, Plus, User, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/components/app/auth-provider";
@@ -36,18 +36,17 @@ export default function HomePage() {
   if (!me) return null;
   const s = stats.data;
   const series = s?.series ?? [];
-  const rangeZec = series.reduce((sum, p) => sum + Number(p.zec), 0);
   const rangeUsd = series.reduce((sum, p) => sum + Number(p.usd), 0);
   const rangeCount = series.reduce((sum, p) => sum + p.count, 0);
   const avgUsd = rangeCount ? rangeUsd / rangeCount : 0;
   // Running totals read better than spiky daily values when payments are sparse.
   const cumulative = (values: number[]) => values.reduce<number[]>((acc, v) => [...acc, (acc[acc.length - 1] ?? 0) + v], []);
-  const cumZec = cumulative(series.map((p) => Number(p.zec)));
-  const lifetimeZec = Number(s?.receivedZec ?? 0);
+  const cumUsdc = cumulative(series.map((p) => Number(p.usd)));
+  const lifetimeUsdc = Number(s?.receivedUsdc ?? 0);
 
   const setup = [
     { done: !!me.displayName, label: "Name your studio", href: "/dashboard/settings", icon: User },
-    { done: me.totalAddresses > 0, label: "Add shielded addresses", href: "/dashboard/addresses", icon: Shield },
+    { done: !!me.solanaAddress, label: "Add your Solana wallet", href: "/dashboard/wallet", icon: Wallet },
     { done: (invoices.data?.length ?? 0) > 0, label: "Send your first invoice", href: "/dashboard/invoices/new", icon: FileText },
   ];
   const doneCount = setup.filter((x) => x.done).length;
@@ -56,7 +55,7 @@ export default function HomePage() {
     <div className="space-y-8">
       <PageHeader
         title={`${greeting()}${me.displayName ? `, ${me.displayName}` : ""}`}
-        description="Here's what's landed in your shielded wallet. Only you can see this."
+        description="Here's what's landed in your wallet, in USDC on Solana."
         actions={
           <Tabs value={range} onValueChange={setRange} variant="segment">
             <TabsList>
@@ -106,26 +105,26 @@ export default function HomePage() {
         <Panel>
           <div className="px-5 pt-5">
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Lock className="size-3.5 text-primary" /> Received · last {range} days
+              <TokenIcon symbol="USDC" chain="sol" size={14} /> Received · last {range} days
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
               <p className="text-[32px] font-semibold tracking-[-0.03em] tabular">
-                {s ? <AnimatedNumber value={rangeZec} startOnView={false} format={(n) => n.toLocaleString("en-US", { maximumFractionDigits: 4 })} /> : "—"}
-                <span className="ml-1.5 text-lg font-medium text-muted-foreground">ZEC</span>
+                {s ? <AnimatedNumber value={rangeUsd} startOnView={false} format={(n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} /> : "—"}
+                <span className="ml-1.5 text-lg font-medium text-muted-foreground">USDC</span>
               </p>
               <p className="text-sm text-muted-foreground tabular">
-                {formatUsd(rangeUsd)} at settlement · {rangeCount} payment{rangeCount === 1 ? "" : "s"}
+                {rangeCount} payment{rangeCount === 1 ? "" : "s"}
               </p>
             </div>
           </div>
           <div className="px-3 pt-4 pb-3 sm:px-5">
             <AreaChart
-              caption={`Cumulative ZEC received over the last ${range} days`}
-              data={series.map((p, i) => ({ label: shortDate(p.date), value: cumZec[i] ?? 0 }))}
-              formatValue={(n) => `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })} ZEC total`}
+              caption={`Cumulative USDC received over the last ${range} days`}
+              data={series.map((p, i) => ({ label: shortDate(p.date), value: cumUsdc[i] ?? 0 }))}
+              formatValue={(n) => `${formatAmount(n, 2)} USDC total`}
               formatDetail={(i) => {
                 const p = series[i];
-                return p && p.count ? `+${formatAmount(p.zec, 4)} ZEC from ${p.count} payment${p.count === 1 ? "" : "s"}` : null;
+                return p && p.count ? `+${formatAmount(p.usd, 2)} USDC from ${p.count} payment${p.count === 1 ? "" : "s"}` : null;
               }}
               dimmed={stats.stale}
             />
@@ -137,18 +136,18 @@ export default function HomePage() {
             <div aria-hidden="true" className="absolute -top-20 -right-16 size-56 rounded-full bg-[radial-gradient(closest-side,rgba(106,76,255,0.55),transparent)]" />
             <div aria-hidden="true" className="absolute -bottom-24 -left-10 size-56 rounded-full bg-[radial-gradient(closest-side,rgba(245,222,176,0.18),transparent)]" />
             <p className="relative flex items-center gap-1.5 text-xs text-white/60">
-              <Lock className="size-3 text-[#f5deb0]" /> Received to date, shielded
+              Received to date
             </p>
             <p className="relative mt-2 text-3xl font-semibold tracking-tight text-[#f5deb0] tabular">
-              {s ? lifetimeZec.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "—"} <span className="text-base text-white/60">ZEC</span>
+              {s ? formatAmount(lifetimeUsdc, 2) : "—"} <span className="text-base text-white/60">USDC</span>
             </p>
             <p className="relative text-xs text-white/55 tabular">
-              {s?.zecPriceUsd ? `≈ ${formatUsd(lifetimeZec * s.zecPriceUsd)} today` : " "}
-              {s && Number(s.withdrawnZec) > 0 ? ` · ${formatAmount(s.withdrawnZec, 4)} ZEC cashed out` : ""}
+              {s ? `${formatUsd(lifetimeUsdc)}` : " "}
+              {s && Number(s.convertedUsdc) > 0 ? ` · ${formatAmount(s.convertedUsdc, 2)} USDC converted` : ""}
             </p>
             <div className="relative mt-5 flex gap-2">
               <Link href="/dashboard/withdraw" className="press inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white text-sm font-medium text-[#110f24]">
-                <ArrowUpRight className="size-4" /> Cash out
+                <ArrowUpRight className="size-4" /> Convert
               </Link>
               <Link
                 href="/dashboard/invoices/new"
@@ -157,37 +156,28 @@ export default function HomePage() {
                 <Plus className="size-4" /> Invoice
               </Link>
             </div>
-            <p className="relative mt-4 text-[11px] leading-relaxed text-white/45">Held in your own Orchard wallet. PetraPay can&apos;t see or move it.</p>
+            <p className="relative mt-4 text-[11px] leading-relaxed text-white/45">Held in your own Solana wallet. PetraPay can&apos;t move it.</p>
           </div>
 
           <Panel>
             <div className="p-5">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold">Address pool</p>
-                <Link href="/dashboard/addresses" className="text-xs font-medium text-primary hover:underline">
-                  Manage
+                <p className="text-sm font-semibold">Payout wallet</p>
+                <Link href="/dashboard/wallet" className="text-xs font-medium text-primary hover:underline">
+                  {me.solanaAddress ? "Change" : "Add"}
                 </Link>
               </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight tabular">
-                {me.freshAddresses}
-                <span className="text-sm font-normal text-muted-foreground"> fresh of {me.totalAddresses}</span>
-              </p>
-              <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
-                {me.totalAddresses === 0 ? (
-                  <span className="flex-1 bg-muted" />
-                ) : (
-                  <>
-                    <span className="bg-primary" style={{ flex: me.freshAddresses }} />
-                    <span className="bg-[#dcd8f5]" style={{ flex: me.totalAddresses - me.freshAddresses }} />
-                  </>
-                )}
-              </div>
+              {me.solanaAddress ? (
+                <p className="mt-2 flex items-center gap-2 font-mono text-sm" title={me.solanaAddress}>
+                  <TokenIcon symbol="USDC" chain="sol" size={18} /> {shortAddress(me.solanaAddress, 6, 6)}
+                </p>
+              ) : (
+                <p className="mt-2 text-sm font-medium text-[#9a3f00]">Not set up yet</p>
+              )}
               <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                {me.totalAddresses === 0
-                  ? "Add unified addresses from Zashi so invoices have somewhere to settle."
-                  : me.freshAddresses < 3
-                    ? "Running low. When it's empty, new invoices reuse your default address and can be linked."
-                    : "Each new invoice takes a fresh address, so payments can't be linked."}
+                {me.solanaAddress
+                  ? "Every payment arrives here as USDC on Solana, whatever token the customer paid with."
+                  : "Add the Solana wallet you want paid in, so you can start taking payments."}
               </p>
             </div>
           </Panel>

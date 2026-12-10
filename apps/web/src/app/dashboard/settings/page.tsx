@@ -83,8 +83,8 @@ export default function SettingsPage() {
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           {confidential
-            ? `Confidential routing is on (${config.data?.confidentiality}). Payer deposits and your ZEC deliveries route through our confidential layer, so they can't be matched to each other.`
-            : "Swaps use our public routing layer. Each invoice still settles to its own shielded address. The operator can enable confidential routing with a partner key."}
+            ? `Confidential routing is on (${config.data?.confidentiality}). Payer deposits and your USDC deliveries route through our confidential layer, so they can't be matched to each other.`
+            : "Swaps use our public routing layer, delivering USDC to your Solana wallet. The operator can enable confidential routing with a partner key."}
         </p>
       </section>
 

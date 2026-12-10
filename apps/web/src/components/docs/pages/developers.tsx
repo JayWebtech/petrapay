@@ -89,8 +89,8 @@ export function ApiOverview() {
 
       <H2>Amounts</H2>
       <P>
-        Amounts are decimal strings in the checkout&apos;s currency, never floats: <C>&quot;49.99&quot;</C> for USD, <C>&quot;0.25&quot;</C> for ZEC.
-        The minimum is $1.00 or 0.001 ZEC.
+        Amounts are decimal strings in the checkout&apos;s currency with at most two decimals, never floats: <C>&quot;49.99&quot;</C>. The total
+        must be worth at least 1 USDC; other currencies convert at the live <A href="/docs/currencies">CoinGecko rate</A>.
       </P>
     </>
   );
@@ -108,7 +108,7 @@ export function ApiCheckouts() {
       <Endpoint method="POST" path="/v1/checkouts" />
       <Params title="Body">
         <Param name="currency" type="string" required>
-          <C>USD</C> or <C>ZEC</C>.
+          <C>USD</C>, <C>EUR</C>, <C>GBP</C>, <C>CAD</C>, <C>AUD</C>, <C>MYR</C>, <C>NGN</C> or <C>PHP</C>.
         </Param>
         <Param name="title" type="string" required>
           Shown to the customer. Up to 120 characters.
@@ -235,7 +235,7 @@ header("Location: " . $checkout["url"]);`,
           The hosted payment page. Send the customer here.
         </Param>
         <Param name="amount_received" type="object | null">
-          Once paid: <C>{`{ zec, usd }`}</C>, what was delivered to your shielded address.
+          Once paid: <C>{`{ usdc }`}</C>, what was delivered to your Solana wallet.
         </Param>
         <Param name="livemode" type="boolean">
           <C>false</C> for test sales from a POS terminal in test mode.
@@ -273,7 +273,7 @@ header("Location: " . $checkout["url"]);`,
           <P>Your server creates the checkout and sends the customer to its <C>url</C>.</P>
         </Step>
         <Step title="The customer pays">
-          <P>They pick a token, see the exact quote and pay from their wallet, or pay shielded ZEC directly.</P>
+          <P>They pick a token, see the exact quote and a liquidity check, and pay from their wallet, or pay USDC directly with Solana Pay.</P>
         </Step>
         <Step title="They come back">
           <P>After a few seconds on the paid screen, the customer is sent to your <C>success_url</C>.</P>
@@ -309,7 +309,7 @@ export function ApiPaymentLinks() {
           What the customer is paying for.
         </Param>
         <Param name="currency" type="string" required>
-          <C>USD</C> or <C>ZEC</C>.
+          <C>USD</C>, <C>EUR</C>, <C>GBP</C>, <C>CAD</C>, <C>AUD</C>, <C>MYR</C>, <C>NGN</C> or <C>PHP</C>.
         </Param>
         <Param name="amount_type" type="string" required>
           <C>fixed</C> (everyone pays <C>amount</C>) or <C>custom</C> (the customer chooses).

@@ -44,3 +44,24 @@ export function formatUsd(value: string | number): string {
   if (!Number.isFinite(n)) return "$—";
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
+/** Currencies merchants can price in. Customers pay any token; the merchant receives USDC. */
+export const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "MYR", "NGN", "PHP"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+export const CURRENCY_NAMES: Record<Currency, string> = {
+  USD: "US dollar",
+  EUR: "Euro",
+  GBP: "British pound",
+  CAD: "Canadian dollar",
+  AUD: "Australian dollar",
+  MYR: "Malaysian ringgit",
+  NGN: "Nigerian naira",
+  PHP: "Philippine peso",
+};
+
+export function formatMoney(value: string | number, currency: Currency): string {
+  const n = typeof value === "string" ? Number(value) : value;
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}

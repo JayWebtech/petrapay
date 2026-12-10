@@ -8,7 +8,7 @@ export function Invoices() {
         <Step title="Create the invoice">
           <P>
             Go to <strong>Invoices → Create invoice</strong>. Add a title, line items with quantities and prices, an optional due date and notes. Choose
-            whether it&apos;s priced in USD or ZEC.
+            which of the <A href="/docs/currencies">supported currencies</A> it&apos;s priced in.
           </P>
         </Step>
         <Step title="Add who it's for (optional)">
@@ -25,13 +25,13 @@ export function Invoices() {
       <H2>Editing an invoice</H2>
       <P>
         Open invoices can be edited: title, client, notes, line items, currency and due date. The link doesn&apos;t change. To protect customers who
-        are mid-payment, the total is locked while someone holds a live quote for it, or after they&apos;ve reported a direct ZEC payment.
+        are mid-payment, the total is locked while someone holds a live quote for it.
       </P>
       <Callout type="note">Paid, cancelled and expired invoices can&apos;t be edited, and neither can payments made through a payment link.</Callout>
 
       <H2>Following a payment</H2>
       <P>
-        The invoice page shows an activity timeline: when the client started paying, with which token, and when the ZEC was delivered. Cancel an open
+        The invoice page shows an activity timeline: when the client started paying, with which token, and when the USDC was delivered. Cancel an open
         invoice any time; if a payment was already underway it still completes or is refunded to the client.
       </P>
     </>
@@ -42,7 +42,7 @@ export function PaymentLinks() {
   return (
     <>
       <P>
-        A payment link is reusable: share it once and anyone can pay through it. Each payment becomes its own checkout with a fresh shielded address.
+        A payment link is reusable: share it once and anyone can pay through it. Each payment becomes its own checkout, paying your Solana wallet.
       </P>
 
       <H2>Pricing</H2>
@@ -101,12 +101,21 @@ export function Checkout() {
         <li>Enter the refund address (or connect a wallet to fill it in). It&apos;s only used if the payment can&apos;t complete.</li>
         <li>Pay with one tap from MetaMask, Rabby, Phantom and similar wallets, or scan the deposit QR from any wallet or exchange.</li>
       </List>
-      <H3>With shielded ZEC</H3>
-      <P>Scan a ZIP-321 QR with Zashi or another Orchard wallet. The amount and address are filled in.</P>
+      <H3>With Solana Pay</H3>
+      <P>
+        Customers holding USDC on Solana tap <strong>Pay with Solana Pay</strong>, then scan the QR with Phantom, Solflare or any Solana wallet, or pay
+        with a browser wallet in one tap. There&apos;s no swap: the USDC goes straight to you, and the page marks itself paid once the transaction
+        confirms.
+      </P>
+      <H3>Token checks</H3>
+      <P>
+        Before paying with a token, the customer sees a one-line <A href="/docs/currencies#token-checks">CoinGecko liquidity check</A>, so they know the
+        swap is safe, or are warned if it may slip.
+      </P>
 
       <H2>After paying</H2>
       <P>
-        The page follows the payment live: detected, converting to ZEC (usually a few minutes, with a countdown), then delivered. Customers can close
+        The page follows the payment live: detected, converting to USDC (usually a few minutes, with a countdown), then delivered. Customers can close
         the tab; the payment finishes on its own. The link doubles as their receipt.
       </P>
       <Callout type="note">
@@ -121,7 +130,7 @@ export function PointOfSale() {
   return (
     <>
       <P>
-        PetraPay POS turns an Android payment terminal into a private till. The cashier types an amount, the customer scans and pays on their phone, and
+        PetraPay POS turns an Android payment terminal into a crypto till. The cashier types an amount, the customer scans and pays on their phone, and
         the terminal prints the receipt when the payment lands.
       </P>
       <Callout type="note">
@@ -151,10 +160,10 @@ export function PointOfSale() {
       <H2>Taking a payment</H2>
       <List ordered>
         <li>
-          Tap <strong>Charge a customer</strong> and type the amount in USD or ZEC.
+          Tap <strong>Charge a customer</strong> and type the amount in your currency.
         </li>
         <li>The terminal shows a QR with a 15-minute timer.</li>
-        <li>The customer scans it with their phone camera and pays on the hosted checkout, with any token or shielded ZEC.</li>
+        <li>The customer scans it with their phone camera and pays on the hosted checkout, with any token or Solana Pay.</li>
         <li>The terminal shows &quot;Payment received&quot;, then Paid, and prints the customer receipt automatically.</li>
       </List>
       <P>Reprint a receipt or print a merchant copy from the sale. The receipt has a QR linking to the online receipt.</P>
@@ -183,26 +192,23 @@ export function Withdrawals() {
   return (
     <>
       <P>
-        Your ZEC is yours to keep shielded. When you need another currency, a withdrawal swaps ZEC into any supported token and delivers it on the chain
-        you choose.
+        USDC is yours to keep. When you need another token, a conversion swaps USDC from your wallet into any supported token and delivers it on the
+        chain you choose.
       </P>
       <Steps>
         <Step title="Choose what to receive">
           <P>
-            In <strong>Withdrawals → New withdrawal</strong>, pick the token and chain (e.g. USDC on Base) and enter the address to deliver to.
+            In <strong>Conversions → New conversion</strong>, pick the token and chain (e.g. SOL, or USDT on Tron) and enter the address to deliver to.
           </P>
         </Step>
         <Step title="Review the quote">
-          <P>See exactly how much you&apos;ll receive for the ZEC you send.</P>
+          <P>See exactly how much you&apos;ll receive for the USDC you send.</P>
         </Step>
-        <Step title="Send ZEC from your wallet">
-          <P>Scan the deposit QR with Zashi. A countdown shows the time left to send; the swap starts once your ZEC arrives.</P>
+        <Step title="Send USDC from your wallet">
+          <P>Scan the deposit QR with your Solana wallet. A countdown shows the time left to send; the swap starts once your USDC arrives.</P>
         </Step>
       </Steps>
-      <Callout type="warning" title="One amount becomes public">
-        The deposit address for a withdrawal is transparent, so the amount you send is visible on-chain. Where it came from stays shielded. If a
-        withdrawal can&apos;t complete, the ZEC is refunded to your shielded address.
-      </Callout>
+      <Callout type="note">If a conversion can&apos;t complete, the USDC is refunded to your wallet.</Callout>
     </>
   );
 }

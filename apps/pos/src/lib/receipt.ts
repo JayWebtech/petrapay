@@ -1,4 +1,4 @@
-import type { Me, Sale } from '../api/types';
+import type { Currency, Me, Sale } from '../api/types';
 import type { PrintOp } from '../native/printer';
 import { deviceName } from '../native/device';
 import { chainName, fullTime, money, saleRef } from './format';
@@ -14,8 +14,7 @@ const WIDTH = 32;
 const short = (hash: string) => (hash.length > 16 ? `${hash.slice(0, 8)}...${hash.slice(-6)}` : hash);
 
 /** Amounts with currency codes, not symbols: the printer font may lack some. */
-const amount = (value: string | number, currency: 'USD' | 'ZEC') =>
-  currency === 'USD' ? `USD ${Number(value).toFixed(2)}` : `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 8 })} ZEC`;
+const amount = (value: string | number, currency: Currency | 'USDC') => `${currency} ${Number(value).toFixed(2)}`;
 
 const row = (label: string, value: string, opts: { bold?: boolean; size?: number } = {}): PrintOp => ({
   type: 'columns',
@@ -34,7 +33,7 @@ function header(me: Me, title: string): PrintOp[] {
   ];
 }
 
-/** Receipt for a paid sale. The merchant copy adds what settled to the shielded wallet. */
+/** Receipt for a paid sale. The merchant copy adds the USDC that arrived in the wallet. */
 export function saleReceipt(sale: Sale, me: Me, copy: 'customer' | 'merchant' = 'customer'): PrintOp[] {
   const ops = header(me, copy === 'merchant' ? 'MERCHANT COPY' : 'PAYMENT RECEIPT');
   if (sale.testMode) ops.push({ type: 'text', text: '*** TEST - NOT A REAL PAYMENT ***', align: 'center', bold: true });
@@ -50,13 +49,13 @@ export function saleReceipt(sale: Sale, me: Me, copy: 'customer' | 'merchant' = 
     ops.push(row('Paid with', `${Number(sale.paidWith.amount).toLocaleString('en-US', { maximumFractionDigits: 6 })} ${sale.paidWith.symbol}`));
     ops.push(row('Network', chainName(sale.paidWith.chain)));
   } else {
-    ops.push(row('Paid with', 'Shielded ZEC'));
+    ops.push(row('Paid with', 'Solana Pay (USDC)'));
   }
   ops.push(row('Status', sale.testMode ? 'PAID (TEST)' : 'PAID', { bold: true }));
 
   if (copy === 'merchant' && sale.received) {
-    ops.push({ type: 'divider', width: WIDTH }, row('Received', amount(sale.received.zec, 'ZEC'), { bold: true }));
-    ops.push({ type: 'text', text: 'Settled to a fresh shielded address.', size: 20 });
+    ops.push({ type: 'divider', width: WIDTH }, row('Received', amount(sale.received.usdc, 'USDC'), { bold: true }));
+    ops.push({ type: 'text', text: 'Settled to your Solana wallet.', size: 20 });
   }
 
   ops.push({ type: 'divider', width: WIDTH });

@@ -1,10 +1,10 @@
 "use client";
 
-import { formatAmount, formatUsd, type PublicInvoiceDTO } from "@petrapay/shared";
+import { formatMoney, type PublicInvoiceDTO } from "@petrapay/shared";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { CheckoutPanel } from "@/components/app/checkout/panel";
-import { AmountHeading, amountLabel } from "@/components/app/checkout/utils";
+import { AmountHeading, UsdcEquivalent, amountLabel } from "@/components/app/checkout/utils";
 import { formatDate } from "@/components/app/invoice-row";
 import { InvoiceStatusBadge, isOverdue } from "@/components/app/status-badge";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ export function InvoicePanel({ invoice }: { invoice: PublicInvoiceDTO }) {
         {invoice.testMode ? <span className="rounded-md bg-[#fff1e6] px-1.5 py-0.5 text-[11px] font-semibold text-[#9a3f00]">TEST</span> : null}
       </p>
       <AmountHeading currency={invoice.currency} amount={invoice.amount} className="mt-3 sm:mt-4" />
+      <UsdcEquivalent currency={invoice.currency} usdc={invoice.usdcDue ? Number(invoice.usdcDue) : null} />
       <p className="mt-2 text-base leading-snug text-pretty text-foreground/80 sm:mt-3 sm:text-lg">{invoice.title}</p>
       {invoice.clientName || invoice.clientEmail ? (
         <p className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
@@ -60,9 +61,7 @@ export function InvoicePanel({ invoice }: { invoice: PublicInvoiceDTO }) {
                     {item.quantity !== 1 ? <span className="text-muted-foreground"> × {item.quantity}</span> : null}
                   </span>
                   <span className="shrink-0 tabular">
-                    {invoice.currency === "USD"
-                      ? formatUsd(Number(item.unitAmount) * item.quantity)
-                      : `${formatAmount(Number(item.unitAmount) * item.quantity, 8)} ZEC`}
+                    {formatMoney(Number(item.unitAmount) * item.quantity, invoice.currency)}
                   </span>
                 </div>
               ))}

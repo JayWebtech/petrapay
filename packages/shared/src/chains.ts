@@ -68,4 +68,3 @@ export function quoteDeadline(originChain: string, now = Date.now()): Date {
   return new Date(now + minutes * 60_000);
 }
 
-export const ZEC_ASSET_ID = "nep141:zec.omft.near";

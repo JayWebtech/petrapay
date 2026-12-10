@@ -55,7 +55,7 @@ export function CheckoutPanel({ creatorName, children }: { creatorName: string; 
 
       <p className="mt-auto hidden items-center gap-2 pt-10 text-sm font-medium text-white [text-shadow:0_1px_8px_rgba(11,35,80,0.5)] lg:flex">
         <ShieldCheck className="size-4" />
-        Settles privately to a shielded Zcash address.
+        Settles in USDC on Solana, straight to the merchant.
       </p>
     </aside>
   );

@@ -7,19 +7,19 @@ const ITEMS = [
     id: "custody",
     title: "Does PetraPay ever hold my money?",
     description:
-      "No. Each checkout requests a signed quote with a one-time deposit address from a decentralized swap network. Your client's funds go from their wallet to that address, solvers swap them, and ZEC is delivered straight to your shielded address. PetraPay only coordinates and tracks status.",
+      "No. Each checkout requests a signed quote with a one-time deposit address from a decentralized swap network. Your client's funds go from their wallet to that address, solvers swap them, and USDC is delivered straight to your Solana wallet. Solana Pay payments go directly from your client's wallet to yours. PetraPay only coordinates and tracks status.",
   },
   {
     id: "wallet",
-    title: "Which Zcash wallet do I need?",
+    title: "Which wallet do I need?",
     description:
-      "Any wallet that gives you a unified address with an Orchard receiver (starts with u1), such as Zashi. Add a handful of addresses to your pool so every invoice gets its own. Sapling-only and transparent addresses aren't accepted.",
+      "Any Solana wallet that can hold USDC: Phantom, Solflare, Backpack or a Ledger. Paste its address in Settings and every payment arrives there. Don't use an exchange deposit address.",
   },
   {
     id: "visible",
-    title: "What can people see on-chain?",
+    title: "Can I price in my own currency?",
     description:
-      "The payer's deposit on their chain is public, and the swap network's public explorer shows a swap into ZEC for a shielded recipient. Because each invoice uses a fresh address, those swaps can't be tied together or to your balance. After settlement, the ZEC is in the Orchard shielded pool.",
+      "Yes. Price invoices, payment links and POS sales in USD, EUR, GBP, CAD, AUD, MYR, NGN or PHP. When a customer pays, PetraPay converts the price to USDC at the live CoinGecko rate and holds it for a few minutes, so the amount they see doesn't change under them.",
   },
   {
     id: "account",
@@ -29,15 +29,15 @@ const ITEMS = [
   },
   {
     id: "withdraw",
-    title: "How do I cash out?",
+    title: "Can I convert my USDC?",
     description:
-      "From the dashboard, choose a token and chain, enter where it should go, and scan the ZEC deposit QR with your wallet. The same swap network converts your ZEC, with refunds going back to your shielded address if anything fails.",
+      "Yes. From the dashboard, choose a token and chain, enter where it should go, and send USDC from your wallet. The same swap network converts it, with refunds going back to your wallet if anything fails.",
   },
   {
     id: "fees",
     title: "What does it cost?",
     description:
-      "Network and solver fees are baked into the quote your client sees before paying. The creator receives the exact ZEC amount quoted for the invoice.",
+      "Network and solver fees are baked into the quote your client sees before paying. You receive the exact USDC amount for the invoice. Before your client pays with a token, PetraPay checks its liquidity with CoinGecko and warns them if the swap could slip.",
   },
 ];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { chainMeta, formatAmount, type PublicInvoiceDTO, type SwapDTO } from "@petrapay/shared";
-import { ArrowRight, Check, ExternalLink, Lock } from "lucide-react";
+import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { formatDate } from "@/components/app/invoice-row";
@@ -58,7 +58,7 @@ export function PaidState({ invoice, swap, justPaid = false }: { invoice: Public
       <h1 className="mt-6 text-[32px] leading-tight font-semibold tracking-[-0.03em]">Payment complete</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
         {swap
-          ? `${formatAmount(swap.amountOutFormatted, 6)} ZEC was delivered privately to ${invoice.creatorName}.`
+          ? `${formatAmount(swap.amountOutFormatted, 2)} USDC was delivered to ${invoice.creatorName} on Solana.`
           : `${invoice.creatorName} has received this payment.`}
       </p>
       {invoice.successUrl ? <ReturnToMerchant invoice={invoice} auto={justPaid} /> : null}
@@ -80,7 +80,7 @@ export function PaidState({ invoice, swap, justPaid = false }: { invoice: Public
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Settled as</dt>
               <dd className="inline-flex items-center gap-1.5">
-                <Lock className="size-3.5 text-primary" /> Shielded ZEC
+                <TokenIcon symbol="USDC" chain="sol" size={16} /> USDC on Solana
               </dd>
             </div>
             {paidAt ? (

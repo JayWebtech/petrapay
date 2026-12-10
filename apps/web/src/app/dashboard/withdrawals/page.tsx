@@ -28,16 +28,16 @@ export default function WithdrawalsPage() {
 
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.value, data?.filter(f.match).length ?? 0])), [data]);
   const rows = useMemo(() => data?.filter(FILTERS.find((f) => f.value === filter)!.match) ?? null, [data, filter]);
-  const totalZec = useMemo(() => (data ?? []).filter((w) => w.status === "SUCCESS").reduce((sum, w) => sum + Number(w.amountInFormatted), 0), [data]);
+  const totalUsdc = useMemo(() => (data ?? []).filter((w) => w.status === "SUCCESS").reduce((sum, w) => sum + Number(w.amountInFormatted), 0), [data]);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Withdrawals"
-        description={data ? `${formatAmount(totalZec, 4)} ZEC cashed out to date. Every withdrawal is sent from your own wallet.` : "Cash out ZEC to any token on any chain."}
+        title="Conversions"
+        description={data ? `${formatAmount(totalUsdc, 2)} USDC converted to date. Every conversion is sent from your own wallet.` : "Convert USDC to any token on any chain."}
         actions={
           <Link href="/dashboard/withdraw" className="btn-solid h-10 rounded-xl px-4 text-sm font-semibold">
-            <Plus className="size-4" /> New withdrawal
+            <Plus className="size-4" /> New conversion
           </Link>
         }
       />
@@ -81,11 +81,11 @@ export default function WithdrawalsPage() {
             <span className="icon-tile size-12">
               <ArrowUpRight className="size-5 text-muted-foreground" />
             </span>
-            <p className="mt-4 text-sm font-semibold">{data && data.length > 0 ? "Nothing matches this filter" : "No withdrawals yet"}</p>
-            <p className="mt-1 max-w-xs text-sm text-muted-foreground">Swap ZEC to USDC, SOL, ETH or 100+ other tokens, delivered on the chain you choose.</p>
+            <p className="mt-4 text-sm font-semibold">{data && data.length > 0 ? "Nothing matches this filter" : "No conversions yet"}</p>
+            <p className="mt-1 max-w-xs text-sm text-muted-foreground">Swap USDC to SOL, ETH, BTC or 190+ other tokens, delivered on the chain you choose.</p>
             {data && data.length === 0 ? (
               <Link href="/dashboard/withdraw" className="btn-solid mt-5 h-10 rounded-xl px-4 text-sm font-semibold">
-                <Plus className="size-4" /> New withdrawal
+                <Plus className="size-4" /> New conversion
               </Link>
             ) : null}
           </div>
@@ -106,7 +106,7 @@ export default function WithdrawalsPage() {
                   <tr key={w.id} onClick={() => router.push(`/dashboard/withdrawals/${w.id}`)} className="cursor-pointer transition-colors hover:bg-[#fafafe]">
                     <td className="py-3.5 pr-3 pl-5 whitespace-nowrap tabular">
                       <Link href={`/dashboard/withdrawals/${w.id}`} onClick={(e) => e.stopPropagation()} className="outline-none focus-visible:underline">
-                        <span className="font-semibold">{formatAmount(w.amountInFormatted, 6)}</span> <span className="text-xs text-muted-foreground">ZEC</span>
+                        <span className="font-semibold">{formatAmount(w.amountInFormatted, 2)}</span> <span className="text-xs text-muted-foreground">USDC</span>
                       </Link>
                     </td>
                     <td className="px-3 py-3.5">

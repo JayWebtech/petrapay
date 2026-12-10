@@ -35,7 +35,7 @@ export function VideoDemo() {
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-pretty text-muted-foreground md:text-lg">
           Watch how a creator sends an invoice and a client pays with any
-          token&mdash;settled as shielded ZEC in seconds.
+          token&mdash;settled as USDC on Solana in seconds.
         </p>
       </motion.div>
 

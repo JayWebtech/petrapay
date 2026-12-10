@@ -1,6 +1,6 @@
 "use client";
 
-import { formatAmount, formatUsd, type InvoiceDTO } from "@petrapay/shared";
+import { formatMoney, type InvoiceDTO } from "@petrapay/shared";
 import {
   ArrowUpRight,
   BookOpen,
@@ -16,7 +16,7 @@ import {
   Plus,
   Search,
   Settings,
-  Shield,
+  Wallet,
   Store,
   X,
   type LucideIcon,
@@ -39,8 +39,8 @@ const NAV: NavItem[] = [
   { href: "/dashboard", label: "Home", icon: Home, exact: true },
   { href: "/dashboard/invoices", label: "Invoices", icon: FileText },
   { href: "/dashboard/links", label: "Payment links", icon: Link2 },
-  { href: "/dashboard/withdrawals", label: "Withdrawals", icon: ArrowUpRight, alsoMatches: ["/dashboard/withdraw"] },
-  { href: "/dashboard/addresses", label: "Shielded addresses", icon: Shield },
+  { href: "/dashboard/withdrawals", label: "Conversions", icon: ArrowUpRight, alsoMatches: ["/dashboard/withdraw"] },
+  { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
   { href: "/dashboard/pos", label: "Point of sale", icon: Store },
   { href: "/dashboard/developers", label: "Developers", icon: CodeXml },
 ];
@@ -73,8 +73,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     return [
       { id: "new-invoice", label: "Create invoice", group: "Actions", icon: Plus, hint: "N", onSelect: go("/dashboard/invoices/new") },
       { id: "new-link", label: "Create payment link", group: "Actions", icon: Link2, onSelect: go("/dashboard/links/new") },
-      { id: "add-addresses", label: "Add shielded addresses", group: "Actions", icon: Shield, onSelect: go("/dashboard/addresses") },
-      { id: "withdraw", label: "New withdrawal (ZEC to any chain)", group: "Actions", icon: ArrowUpRight, onSelect: go("/dashboard/withdraw") },
+      { id: "wallet", label: "Set your Solana wallet", group: "Actions", icon: Wallet, onSelect: go("/dashboard/wallet") },
+      { id: "withdraw", label: "Convert USDC to another token", group: "Actions", icon: ArrowUpRight, onSelect: go("/dashboard/withdraw") },
       { id: "api-keys", label: "Create API key", group: "Actions", icon: CodeXml, onSelect: go("/dashboard/developers") },
       ...NAV.map((n) => ({ id: `nav-${n.href}`, label: `Go to ${n.label}`, group: "Navigation", icon: n.icon, onSelect: go(n.href) })),
       { id: "nav-settings", label: "Go to Settings", group: "Navigation", icon: Settings, onSelect: go("/dashboard/settings") },
@@ -84,7 +84,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         label: `#${String(inv.number).padStart(3, "0")} ${inv.title}`,
         group: "Invoices",
         icon: FileText,
-        hint: inv.currency === "USD" ? formatUsd(inv.amount) : `${formatAmount(inv.amount, 4)} ZEC`,
+        hint: formatMoney(inv.amount, inv.currency),
         keywords: [inv.id, inv.status.toLowerCase()],
         onSelect: go(`/dashboard/invoices/${inv.id}`),
       })),
@@ -113,7 +113,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-white">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-border bg-[#fbfbfd] md:flex">
-        <SidebarContents pathname={pathname} freshAddresses={me.freshAddresses} totalAddresses={me.totalAddresses} />
+        <SidebarContents pathname={pathname} needsWallet={!me.solanaAddress} />
       </aside>
 
       <AnimatePresence>
@@ -145,8 +145,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </button>
               <SidebarContents
                 pathname={pathname}
-                freshAddresses={me.freshAddresses}
-                totalAddresses={me.totalAddresses}
+                needsWallet={!me.solanaAddress}
                 onNavigate={() => setMobileOpen(false)}
                 layoutId="nav-active-mobile"
               />
@@ -195,14 +194,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
 function SidebarContents({
   pathname,
-  freshAddresses,
-  totalAddresses,
+  needsWallet,
   onNavigate,
   layoutId = "nav-active",
 }: {
   pathname: string;
-  freshAddresses: number;
-  totalAddresses: number;
+  needsWallet: boolean;
   onNavigate?: () => void;
   layoutId?: string;
 }) {
@@ -217,7 +214,7 @@ function SidebarContents({
         <ul className="space-y-0.5">
           {NAV.map((item) => {
             const active = isActive(pathname, item);
-            const lowPool = item.href === "/dashboard/addresses" && totalAddresses > 0 && freshAddresses < 3;
+            const missing = item.href === "/dashboard/wallet" && needsWallet;
             return (
               <li key={item.href}>
                 <Link
@@ -238,12 +235,9 @@ function SidebarContents({
                   ) : null}
                   <item.icon className="relative size-4" />
                   <span className="relative flex-1">{item.label}</span>
-                  {lowPool ? (
-                    <span
-                      className="relative rounded-md bg-[#fff1e6] px-1.5 text-[11px] font-semibold text-[#9a3f00] tabular"
-                      title="Fresh addresses left"
-                    >
-                      {freshAddresses}
+                  {missing ? (
+                    <span className="relative rounded-md bg-[#fff1e6] px-1.5 text-[11px] font-semibold text-[#9a3f00]" title="Add a wallet to take payments">
+                      Set up
                     </span>
                   ) : null}
                 </Link>
@@ -257,7 +251,7 @@ function SidebarContents({
           {[
             { href: "/dashboard/invoices/new", label: "New invoice", icon: Plus },
             { href: "/dashboard/links/new", label: "New payment link", icon: Link2 },
-            { href: "/dashboard/withdraw", label: "Cash out ZEC", icon: ArrowUpRight },
+            { href: "/dashboard/withdraw", label: "Convert USDC", icon: ArrowUpRight },
           ].map((s) => (
             <li key={s.label}>
               <Link
@@ -275,9 +269,9 @@ function SidebarContents({
       <div className="space-y-2 p-3">
         <div className="rounded-xl border border-border bg-white p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold">
-            Shielded settlement
+            Settles in USDC on Solana
           </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Payments land in your Orchard wallet. PetraPay never holds funds.</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Payments land in your own wallet. PetraPay never holds funds.</p>
         </div>
         <a
           href="/docs"

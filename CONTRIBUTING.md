@@ -60,19 +60,18 @@ The POS app is a separate npm project. See [`apps/pos/README.md`](apps/pos/READM
 | `apps/api` | Fastify API, Prisma schema and migrations, background worker, tests |
 | `apps/web` | Next.js web app: landing page, dashboard, hosted checkout, docs |
 | `apps/pos` | React Native Android point-of-sale app with Kotlin native modules |
-| `packages/shared` | Zcash utilities (ZIP-316, ZIP-321), API schemas and types shared by API and web |
+| `packages/shared` | Solana helpers (address checks, Solana Pay URIs), amount math, API schemas and types shared by API and web |
 
 ## Design principles
 
 Every change must keep these properties. If a change weakens one, say so explicitly in the pull request and explain why.
 
 1. **Non-custodial.** PetraPay never holds funds, spending keys or viewing keys. Payments go from the customer, through the swap network, to the merchant's own wallet.
-2. **Shielded settlement.** Merchants receive ZEC to Orchard receivers only. Transparent and Sapling-only addresses are rejected.
-3. **Unlinkable payments.** Each checkout uses a fresh address from the merchant's pool. Don't add code paths that reuse addresses silently.
-4. **Verify before trusting.** Every swap quote's signature is verified, and its echoed recipient, assets and refund address are checked, before a deposit address is shown.
-5. **Secrets stay client-side.** Recovery phrases and derived keys never leave the browser. Data encrypted to the merchant's key is never decrypted on the server.
-6. **Data minimization.** Don't add analytics, third-party trackers, or logging of addresses, amounts or personal data beyond what's needed to run a checkout. Ask before adding new personal fields, and say whether they're encrypted.
-7. **Least privilege.** API keys, terminal tokens and webhooks get only the access they need. A POS terminal can never withdraw or read other sales.
+2. **USDC settlement.** Merchants receive USDC on Solana, to the wallet they set. Solana Pay payments must carry the checkout's reference key.
+3. **Verify before trusting.** Every swap quote's signature is verified, and its echoed recipient, assets and refund address are checked, before a deposit address is shown.
+4. **Secrets stay client-side.** Recovery phrases and derived keys never leave the browser. Data encrypted to the merchant's key is never decrypted on the server.
+5. **Data minimization.** Don't add analytics, third-party trackers, or logging of addresses, amounts or personal data beyond what's needed to run a checkout. Ask before adding new personal fields, and say whether they're encrypted.
+6. **Least privilege.** API keys, terminal tokens and webhooks get only the access they need. A POS terminal can never withdraw or read other sales.
 
 ## Styleguides
 
@@ -101,7 +100,7 @@ pnpm test                       # needs a local DATABASE_URL
 
 - Bug fixes come with a test that fails without the fix.
 - New API behaviour comes with tests in `apps/api/test`. Cover the failure paths too: bad input, wrong owner, wrong state.
-- Zcash encoding changes must keep passing the official ZIP-316 test vectors.
+- Solana Pay detection must only credit USDC that landed in the merchant's wallet in a successful transaction.
 - Anything touching money, settlement state, signatures or authorization needs tests. No exceptions.
 - Test against real networks only with test mode or small amounts you control.
 

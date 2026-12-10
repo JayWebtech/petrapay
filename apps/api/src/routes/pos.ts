@@ -1,4 +1,5 @@
 import { createHash, randomInt } from "node:crypto";
+import { CURRENCIES } from "@petrapay/shared";
 import { z } from "zod";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import QRCode from "qrcode";
@@ -44,7 +45,7 @@ const decimal = z
 const pairSchema = z.object({ code: z.string().trim().min(4).max(20), deviceName: z.string().trim().min(1).max(60) });
 const saleSchema = z.object({
   amount: decimal,
-  currency: z.enum(["USD", "ZEC"]),
+  currency: z.enum(CURRENCIES),
   note: z.string().trim().max(120).optional(),
 });
 
@@ -81,9 +82,9 @@ async function toSaleDTO(invoice: Invoice & { swaps: Swap[] }, withQr = false) {
     checkoutUrl: url,
     qrDataUrl: withQr ? await QRCode.toDataURL(url, { margin: 1, width: 520, errorCorrectionLevel: "M" }) : null,
     paidWith: via && token ? { symbol: token.symbol, chain: token.blockchain, amount: via.amountInFormatted } : null,
-    received: invoice.receivedZats !== null ? { zec: (Number(invoice.receivedZats) / 1e8).toFixed(8).replace(/\.?0+$/, ""), usd: invoice.receivedUsd?.toString() ?? null } : null,
-    customerReportedZec: !!invoice.payerMarkedPaidAt,
-    txHash: details?.originChainTxHashes?.[0]?.hash ?? null,
+    /** USDC delivered to the merchant's Solana wallet. */
+    received: invoice.receivedUsdc !== null ? { usdc: invoice.receivedUsdc.toString() } : null,
+    txHash: invoice.solanaPayTx ?? details?.originChainTxHashes?.[0]?.hash ?? null,
     createdAt: invoice.createdAt.toISOString(),
     expiresAt: invoice.expiresAt?.toISOString() ?? null,
     paidAt: invoice.paidAt?.toISOString() ?? null,
@@ -173,16 +174,11 @@ export async function terminalRoutes(app: FastifyInstance) {
     paired.get("/terminal/me", async (req) => {
       const device = req.posDevice!;
       const creator = creatorOf(req);
-      const [fresh, total] = await Promise.all([
-        prisma.shieldedAddress.count({ where: { creatorId: creator.id, assignedAt: null } }),
-        prisma.shieldedAddress.count({ where: { creatorId: creator.id } }),
-      ]);
       return {
         merchantName: creator.displayName ?? "My store",
         deviceName: device.name,
         testMode: device.testMode,
-        canAcceptPayments: total > 0,
-        freshAddresses: fresh,
+        canAcceptPayments: !!creator.solanaAddress,
         checkoutBase: env.APP_ORIGIN,
       };
     });

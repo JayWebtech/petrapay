@@ -1,7 +1,8 @@
 "use client";
 
-import { chainMeta, formatAmount, formatUsd, shortAddress, zip321Uri, type SwapDTO } from "@petrapay/shared";
-import { ArrowLeft, Clock, ExternalLink, Lock } from "lucide-react";
+import { USDC_MINT, chainMeta, formatAmount, formatUsd, shortAddress, type SwapDTO } from "@petrapay/shared";
+import { solanaPaymentUri } from "@/lib/wallets/solana";
+import { ArrowLeft, Clock, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -39,7 +40,7 @@ export default function WithdrawalDetailPage() {
     if (!w) return;
     if (lastStatus.current && lastStatus.current !== "SUCCESS" && w.status === "SUCCESS") {
       toast.success(
-        "Withdrawal delivered",
+        "Conversion delivered",
         `${formatAmount(w.amountOutFormatted, 6)} ${w.destinationSymbol} on ${chainMeta(w.destinationChain).name}`,
       );
     }
@@ -49,10 +50,7 @@ export default function WithdrawalDetailPage() {
   const uri = useMemo(
     () =>
       w
-        ? zip321Uri({
-            address: w.depositAddress,
-            amountZats: BigInt(w.amountIn),
-          })
+        ? solanaPaymentUri({ to: w.depositAddress, amountFormatted: w.amountInFormatted, mint: USDC_MINT })
         : "",
     [w],
   );
@@ -76,15 +74,15 @@ export default function WithdrawalDetailPage() {
         href="/dashboard/withdrawals"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Withdrawals
+        <ArrowLeft className="size-4" /> Conversions
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-5 border-b border-border pb-6">
         <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">Withdrawal · {when(w.createdAt)}</p>
+          <p className="text-sm text-muted-foreground">Conversion · {when(w.createdAt)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="text-[34px] leading-none font-semibold tracking-[-0.03em] tabular">
-              {formatAmount(w.amountInFormatted, 6)} <span className="text-lg font-medium text-muted-foreground">ZEC</span>
+              {formatAmount(w.amountInFormatted, 2)} <span className="text-lg font-medium text-muted-foreground">USDC</span>
             </h1>
             <SwapPill status={w.status} />
           </div>
@@ -104,20 +102,18 @@ export default function WithdrawalDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
           {awaiting ? (
-            <Panel title="Send ZEC from your wallet">
+            <Panel title="Send USDC from your wallet">
               <div className="@container">
                 <div className="flex flex-col items-center gap-6 p-5 @xl:flex-row @xl:items-start">
                   <div className="rounded-2xl bg-[#fafafe] p-4">
-                    <QrCode value={uri} size={176} center="ZEC" />
+                    <QrCode value={uri} size={176} center="SOL" />
                   </div>
                   <div className="w-full min-w-0 flex-1 space-y-2.5">
-                    <CopyField label="Amount" value={w.amountInFormatted} display={`${w.amountInFormatted} ZEC`} />
+                    <CopyField label="Amount" value={w.amountInFormatted} display={`${w.amountInFormatted} USDC`} />
                     <CopyField label="Deposit address" value={w.depositAddress} />
                     <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
-                      Scan with Zashi, or copy both fields. If anything goes wrong, the ZEC is refunded to your shielded address.
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      This one-time bridge address is transparent, so the amount you send is public. Where it came from stays shielded.
+                      Scan with Phantom or Solflare, or copy both fields and send USDC on Solana. If anything goes wrong, the USDC is refunded to
+                      your wallet.
                     </p>
                   </div>
                 </div>
@@ -127,15 +123,15 @@ export default function WithdrawalDetailPage() {
 
           <Panel title="Progress">
             <div className="p-5">
-              <SwapTracker status={w.status} labels={["Send ZEC from your wallet", "Deposit detected", "Swapping", `Delivered on ${chain}`]} />
+              <SwapTracker status={w.status} labels={["Send USDC from your wallet", "Deposit detected", "Swapping", `Delivered on ${chain}`]} />
               {w.status === "REFUNDED" && w.refundedAmountFormatted ? (
                 <p className="mt-4 rounded-xl bg-[#fff1e6] p-3 text-sm text-[#9a3f00]">
-                  {formatAmount(w.refundedAmountFormatted, 6)} ZEC was refunded to your shielded address.
+                  {formatAmount(w.refundedAmountFormatted, 2)} USDC was refunded to your wallet.
                 </p>
               ) : null}
               {w.status === "EXPIRED" ? (
                 <p className="mt-4 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                  This deposit address expired before any ZEC arrived. Start a new withdrawal to try again.
+                  This deposit address expired before any USDC arrived. Start a new conversion to try again.
                 </p>
               ) : null}
             </div>
@@ -147,7 +143,7 @@ export default function WithdrawalDetailPage() {
             <dl className="space-y-3.5 px-5 py-4 text-sm">
               <Detail label="You send">
                 <span className="inline-flex items-center gap-1.5">
-                  <Lock className="size-3.5 text-primary" /> {formatAmount(w.amountInFormatted, 6)} ZEC
+                  <TokenIcon symbol="USDC" chain="sol" size={14} /> {formatAmount(w.amountInFormatted, 2)} USDC
                 </span>
               </Detail>
               <Detail label="You receive">
@@ -166,7 +162,7 @@ export default function WithdrawalDetailPage() {
           {w.destinationTxs[0] || w.originTxs[0] ? (
             <Panel title="Transactions">
               <div className="space-y-2 p-5 text-sm">
-                {w.originTxs[0] ? <TxLink label="ZEC deposit" href={w.originTxs[0].explorerUrl} hash={w.originTxs[0].hash} /> : null}
+                {w.originTxs[0] ? <TxLink label="USDC deposit" href={w.originTxs[0].explorerUrl} hash={w.originTxs[0].hash} /> : null}
                 {w.destinationTxs[0] ? (
                   <TxLink label={`Delivery on ${chain}`} href={w.destinationTxs[0].explorerUrl} hash={w.destinationTxs[0].hash} />
                 ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatAmount, formatUsd, type InvoiceDTO, type LinkFieldType, type PaymentLinkDTO, type PaymentLinkDetailDTO } from "@petrapay/shared";
+import { formatAmount, type InvoiceDTO, type LinkFieldType, type PaymentLinkDTO, type PaymentLinkDetailDTO } from "@petrapay/shared";
 import { ArrowLeft, ChevronRight, ExternalLink, Link2, Lock, Pause, Pencil, Play } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
@@ -147,10 +147,10 @@ export default function LinkDetailPage() {
           label="Received"
           value={
             <>
-              {formatAmount(link.stats.receivedZec, 4)} <span className="text-sm font-medium text-muted-foreground">ZEC</span>
+              {formatAmount(link.stats.receivedUsdc, 2)} <span className="text-sm font-medium text-muted-foreground">USDC</span>
             </>
           }
-          sub={`${formatUsd(link.stats.receivedUsd)} at settlement`}
+          sub="In your Solana wallet"
           icon={<Lock className="size-3.5 text-primary" />}
         />
         <Stat label="Conversion" value={conversion === null ? "—" : `${conversion}%`} sub="Of started checkouts, paid" />
@@ -226,8 +226,8 @@ export default function LinkDetailPage() {
                           >
                             {money(p.currency, p.amount)}
                           </Link>
-                          {p.receivedZec ? (
-                            <span className="block text-xs text-muted-foreground">{formatAmount(p.receivedZec, 4)} ZEC received</span>
+                          {p.receivedUsdc ? (
+                            <span className="block text-xs text-muted-foreground">{formatAmount(p.receivedUsdc, 2)} USDC received</span>
                           ) : null}
                         </td>
                         <td className="px-3 py-3.5">

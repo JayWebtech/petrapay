@@ -34,7 +34,7 @@ export function CheckoutMock() {
               <span className="text-muted-foreground">Creator receives</span>
               <span className="inline-flex items-center gap-1.5 font-medium tabular">
                 <Lock className="size-3.5 text-primary" />
-                0.8474 ZEC
+                250.00 USDC
               </span>
             </div>
             <div className="mt-2 flex justify-between">
@@ -46,7 +46,7 @@ export function CheckoutMock() {
             Pay with wallet
           </div>
           <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-            <Check className="size-3.5 text-success" /> Settles to a single-use shielded address
+            <Check className="size-3.5 text-success" /> Settles to the merchant&apos;s Solana wallet
           </p>
         </div>
       </div>

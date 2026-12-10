@@ -37,7 +37,7 @@ export function HomeScreen() {
   };
 
   const today = (sales ?? []).filter((s) => s.status === 'PAID' && isToday(s.paidAt ?? s.createdAt));
-  const todayUsd = today.reduce((sum, s) => sum + Number(s.received?.usd ?? (s.currency === 'USD' ? s.amount : 0)), 0);
+  const todayUsd = today.reduce((sum, s) => sum + Number(s.received?.usdc ?? (s.currency === 'USD' ? s.amount : 0)), 0);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
@@ -62,7 +62,7 @@ export function HomeScreen() {
               {money(todayUsd, 'USD')}
             </T>
             <T v="small" style={{ color: colors.onInkMuted, marginTop: 2 }}>
-              {today.length} paid sale{today.length === 1 ? '' : 's'} · settled as shielded ZEC
+              {today.length} paid sale{today.length === 1 ? '' : 's'} · settled as USDC on Solana
             </T>
             <Press
               onPress={() => nav.push({ name: 'newSale' })}
@@ -83,13 +83,7 @@ export function HomeScreen() {
         {!me.canAcceptPayments ? (
           <View style={{ marginTop: space.md }}>
             <Banner tone="warning" title="Not ready to take payments">
-              Add a shielded Zcash address in your PetraPay dashboard, then pull down to refresh.
-            </Banner>
-          </View>
-        ) : me.freshAddresses < 3 ? (
-          <View style={{ marginTop: space.md }}>
-            <Banner tone="warning" title="Running low on fresh addresses">
-              Add more shielded addresses in your dashboard so every sale gets its own. Sales still work meanwhile.
+              Add your Solana wallet in your PetraPay dashboard, then pull down to refresh.
             </Banner>
           </View>
         ) : null}

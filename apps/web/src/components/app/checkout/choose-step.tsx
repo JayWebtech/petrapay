@@ -1,7 +1,7 @@
 "use client";
 
-import { chainMeta, type TokenDTO } from "@petrapay/shared";
-import { ChevronRight, Lock, Wallet } from "lucide-react";
+import { USDC_SOLANA_ASSET_ID, chainMeta, type TokenDTO } from "@petrapay/shared";
+import { ChevronRight, Wallet, Zap } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { popularTokens } from "@/components/app/token-selector";
 import { TokenIcon } from "@/components/app/token-icon";
@@ -10,17 +10,17 @@ import { OrDivider, StepHeader, estimateIn } from "./utils";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-/** How would you like to pay? Popular tokens up front, the full list a tap away, shielded ZEC below. */
+/** How would you like to pay? Popular tokens up front, the full list a tap away, Solana Pay below. */
 export function ChooseStep({
   payee,
   usd,
   tokens,
   onPick,
   onBrowse,
-  onZec,
+  onSolanaPay,
   onBack,
   backLabel,
-  zecPending = false,
+  solanaPayPending = false,
 }: {
   payee: string;
   /** What's being paid, in USD, for the per-token estimates. */
@@ -28,18 +28,20 @@ export function ChooseStep({
   tokens: TokenDTO[] | null;
   onPick: (token: TokenDTO) => void;
   onBrowse: () => void;
-  onZec: () => void;
+  /** Pay USDC on Solana directly with Solana Pay. */
+  onSolanaPay: () => void;
   onBack?: () => void;
   backLabel?: string;
-  zecPending?: boolean;
+  solanaPayPending?: boolean;
 }) {
   const reduce = useReducedMotion();
-  const quick = tokens ? popularTokens(tokens, [], 3) : [];
+  // USDC on Solana is paid with Solana Pay below, not swapped.
+  const quick = tokens ? popularTokens(tokens, [USDC_SOLANA_ASSET_ID], 3) : [];
   // Distinct symbols for the "browse" avatars, so the stack reads as variety.
   const more = tokens
     ? popularTokens(
         tokens,
-        quick.map((t) => t.assetId),
+        [USDC_SOLANA_ASSET_ID, ...quick.map((t) => t.assetId)],
       )
         .filter((t, i, all) => all.findIndex((x) => x.symbol === t.symbol) === i && !quick.some((q) => q.symbol === t.symbol))
         .slice(0, 4)
@@ -96,22 +98,22 @@ export function ChooseStep({
       </div>
 
       <div className="my-6">
-        <OrDivider>or pay privately</OrDivider>
+        <OrDivider>already have USDC on Solana?</OrDivider>
       </div>
 
-      <button type="button" onClick={onZec} disabled={zecPending} className="btn-soft group h-14 w-full justify-between px-4">
+      <button type="button" onClick={onSolanaPay} disabled={solanaPayPending} className="btn-soft group h-14 w-full justify-between px-4">
         <span className="flex items-center gap-3">
-          {zecPending ? (
+          {solanaPayPending ? (
             <span className="grid size-7 place-items-center">
               <Loader variant="spinner" size={16} />
             </span>
           ) : (
-            <TokenIcon symbol="ZEC" chain="zec" size={28} />
+            <TokenIcon symbol="USDC" chain="sol" size={28} />
           )}
-          <span className="text-[15px] font-medium whitespace-nowrap">Pay with shielded ZEC</span>
+          <span className="text-[15px] font-medium whitespace-nowrap">Pay with Solana Pay</span>
         </span>
         <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-          <Lock className="size-3.5" /> Zashi & Orchard wallets
+          <Zap className="size-3.5" /> Instant, no swap
         </span>
       </button>
 

@@ -1,4 +1,4 @@
-import { formatZats, type LineItem, type LinkField } from "@petrapay/shared";
+import type { LineItem, LinkField } from "@petrapay/shared";
 import type { Invoice, PaymentLink } from "../db.ts";
 import { env } from "../env.ts";
 import { isPastExpiry } from "./invoices.ts";
@@ -36,8 +36,10 @@ export function toCheckoutObject(invoice: Invoice) {
     cancel_url: invoice.cancelUrl,
     payment_link: invoice.linkId,
     source: invoice.source === "LINK" ? "payment_link" : invoice.source.toLowerCase(),
-    amount_received:
-      invoice.receivedZats !== null ? { zec: formatZats(invoice.receivedZats), usd: invoice.receivedUsd?.toString() ?? null } : null,
+    /** USDC delivered to the merchant's Solana wallet. */
+    amount_received: invoice.receivedUsdc !== null ? { usdc: invoice.receivedUsdc.toString() } : null,
+    /** Solana transaction of a direct Solana Pay payment, if it was paid that way. */
+    solana_pay_tx: invoice.solanaPayTx,
     expires_at: iso(invoice.expiresAt),
     paid_at: iso(invoice.paidAt),
     created_at: invoice.createdAt.toISOString(),

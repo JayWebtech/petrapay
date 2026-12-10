@@ -8,9 +8,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "PetraPay: get paid in any token, keep it shielded", template: "%s · PetraPay" },
+  title: { default: "PetraPay: price in your currency, get paid in USDC on Solana", template: "%s · PetraPay" },
   description:
-    "Privacy-first payments for businesses, online stores and creators. Customers pay with USDC, SOL, ETH and 190+ tokens; you settle in shielded ZEC.",
+    "Payments for businesses, online stores and creators. Price in your own currency; customers pay with SOL, ETH, BTC or 190+ tokens, and you receive USDC on Solana.",
   referrer: "no-referrer",
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatAmount, formatUsd, type PaymentLinkDTO } from "@petrapay/shared";
+import { formatAmount, type PaymentLinkDTO } from "@petrapay/shared";
 import { HandCoins, Link2, ListChecks, Plus, Tag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +23,7 @@ export default function LinksPage() {
     <div className="space-y-6">
       <PageHeader
         title="Payment links"
-        description="One link, many payers. Share it anywhere; every payment settles to a fresh shielded address."
+        description="One link, many payers. Share it anywhere; every payment arrives in your wallet as USDC."
         actions={
           <Link href="/dashboard/links/new" className="btn-solid h-10 rounded-xl px-4 text-sm font-semibold">
             <Plus className="size-4" /> Create link
@@ -104,8 +104,7 @@ export default function LinksPage() {
                     <td className="px-3 py-3.5 text-right whitespace-nowrap tabular">
                       {l.stats.paid ? (
                         <>
-                          {formatAmount(l.stats.receivedZec, 4)} <span className="text-xs text-muted-foreground">ZEC</span>
-                          <span className="block text-xs text-muted-foreground">{formatUsd(l.stats.receivedUsd)}</span>
+                          {formatAmount(l.stats.receivedUsdc, 2)} <span className="text-xs text-muted-foreground">USDC</span>
                         </>
                       ) : (
                         <span className="text-muted-foreground">—</span>

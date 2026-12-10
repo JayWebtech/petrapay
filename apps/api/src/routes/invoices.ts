@@ -83,9 +83,6 @@ export async function invoiceRoutes(app: FastifyInstance) {
         const until = liveQuote.deadline.toISOString();
         throw new HttpError(409, "Your client has a live quote for the current total. You can change the amount after it expires.", { lockedUntil: until });
       }
-      if (invoice.payerMarkedPaidAt) {
-        throw new HttpError(409, "Your client reported paying the current total in ZEC. Check your wallet before changing the amount.");
-      }
     }
 
     const updated = await prisma.invoice.update({

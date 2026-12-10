@@ -1,4 +1,4 @@
-import { chainMeta, zip321Uri, type TokenDTO } from "@petrapay/shared";
+import { chainMeta, type TokenDTO } from "@petrapay/shared";
 import { evmPaymentUri } from "./wallets/evm";
 import { solanaPaymentUri } from "./wallets/solana";
 
@@ -19,7 +19,7 @@ export function depositUri(token: TokenDTO | undefined, depositAddress: string, 
     case "doge":
       return `dogecoin:${depositAddress}?amount=${amountInFormatted}`;
     case "zec":
-      return zip321Uri({ address: depositAddress, amountZats: BigInt(amountIn) });
+      return `zcash:${depositAddress}?amount=${amountInFormatted}`;
     default:
       return depositAddress;
   }

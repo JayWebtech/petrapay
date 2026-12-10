@@ -83,15 +83,15 @@ export function DetailsStep({
                 autoComplete="off"
                 value={amount}
                 onChange={(e) => {
-                  onAmount(sanitizeAmount(e.target.value, link.currency));
+                  onAmount(sanitizeAmount(e.target.value));
                   clear("amount");
                 }}
-                placeholder={link.currency === "USD" ? "0.00" : "0.000"}
+                placeholder="0.00"
                 aria-invalid={!!errors.amount}
                 aria-describedby="f-amount-hint"
                 className="h-full min-w-0 flex-1 bg-transparent text-2xl font-semibold tracking-tight tabular outline-none placeholder:text-muted-foreground/40"
               />
-              {link.currency === "ZEC" ? <span className="text-base font-medium text-muted-foreground">ZEC</span> : null}
+              {link.currency !== "USD" ? <span className="text-base font-medium text-muted-foreground">{link.currency}</span> : null}
             </div>
             {link.presets.length ? (
               <div className="mt-3 flex flex-wrap gap-2">

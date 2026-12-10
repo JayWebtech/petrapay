@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -8,6 +7,7 @@ import { buildApp } from "../src/app.ts";
 import { prisma } from "../src/db.ts";
 import { publicId } from "../src/lib/ids.ts";
 import { sumLineItems } from "../src/services/invoices.ts";
+import { checkSolanaPay, usdcReceived } from "../src/services/solana-pay.ts";
 import { recomputeInvoice } from "../src/services/swaps.ts";
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
@@ -15,11 +15,28 @@ import type { AddressInfo } from "node:net";
 import { deliverDueWebhooks, isBlockedAddress } from "../src/services/webhooks.ts";
 import { expireCheckouts } from "../src/worker.ts";
 
-// Mainnet unified addresses from the official ZIP-316 test vectors.
-const vectors: { ua: string; orchard: boolean; transparent: boolean; unknown: number | null }[] = JSON.parse(
-  readFileSync(new URL("../../../packages/shared/test/ua-vectors.json", import.meta.url), "utf8"),
-);
-const ORCHARD = vectors.filter((v) => v.orchard && v.unknown === null).map((v) => v.ua);
+// A merchant's Solana wallet (any valid 32-byte public key works for these tests).
+const WALLET = "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV";
+const USDC_SOL = "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+/** Answers outgoing requests whose URL contains a key from `routes`; everything else goes to the real fetch. */
+function stubFetch(routes: Record<string, (body: unknown) => unknown>) {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    for (const [match, reply] of Object.entries(routes)) {
+      if (url.includes(match) || (body as { method?: string } | undefined)?.method === match) {
+        return new Response(JSON.stringify(reply(body)), { status: 200, headers: { "content-type": "application/json" } });
+      }
+    }
+    return real(input, init);
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = real;
+  };
+}
 
 let app: FastifyInstance;
 
@@ -67,7 +84,7 @@ describe("helpers", () => {
       ),
       "150.10",
     );
-    assert.equal(sumLineItems([{ description: "a", quantity: 3, unitAmount: "0.1" }], "ZEC"), "0.30000000");
+    assert.equal(sumLineItems([{ description: "a", quantity: 3, unitAmount: "0.1" }], "NGN"), "0.30");
   });
 
   test("publicId is url-safe and unique", () => {
@@ -104,39 +121,40 @@ describe("auth", () => {
   });
 });
 
-describe("address pool and invoices", () => {
-  test("rejects transparent addresses and invoices without a pool", async () => {
+describe("wallet and invoices", () => {
+  test("rejects invalid wallets and invoices before a wallet is set", async () => {
     const { call } = await signIn();
-    const t = await call("POST", "/addresses", { address: "t1LnFUFV3qJQd9n7DCpJZ3sUhpX8bzsbFFZ" });
-    assert.equal(t.statusCode, 400);
-    assert.match(t.json().error, /Transparent/);
     const inv = await call("POST", "/invoices", invoiceBody);
     assert.equal(inv.statusCode, 400);
+    assert.match(inv.json().error, /Solana wallet/);
+    const bad = await call("PUT", "/me/wallet", { solanaAddress: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" });
+    assert.equal(bad.statusCode, 400);
+    const ok = await call("PUT", "/me/wallet", { solanaAddress: WALLET });
+    assert.equal(ok.json().solanaAddress, WALLET);
   });
 
-  test("each invoice takes a fresh address, then falls back to the default", async () => {
+  test("every invoice pays the merchant's wallet with its own Solana Pay reference", async () => {
     const { call } = await signIn();
-    const added = await call("POST", "/addresses", { addresses: ORCHARD.slice(0, 2) });
-    assert.deepEqual(added.json(), { added: 2, skipped: 0 });
-
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const a = (await call("POST", "/invoices", invoiceBody)).json();
     const b = (await call("POST", "/invoices", invoiceBody)).json();
-    const c = (await call("POST", "/invoices", invoiceBody)).json();
-    // The default address is saved for last, so the first two invoices get distinct addresses.
-    assert.notEqual(a.settlementAddress, b.settlementAddress);
-    assert.equal(a.addressReused, false);
-    assert.equal(b.addressReused, false);
-    // Pool exhausted: reuse the default and flag it.
-    assert.equal(c.addressReused, true);
-    assert.deepEqual([a.number, b.number, c.number], [1, 2, 3]);
+    assert.equal(a.settlementAddress, WALLET);
+    assert.deepEqual([a.number, b.number], [1, 2]);
 
-    const me = (await call("GET", "/me")).json();
-    assert.equal(me.freshAddresses, 0);
+    const pa = (await app.inject({ method: "GET", url: `/public/invoices/${a.id}` })).json();
+    const pb = (await app.inject({ method: "GET", url: `/public/invoices/${b.id}` })).json();
+    assert.equal(pa.usdcDue, "150");
+    assert.equal(pa.solanaPay.recipient, WALLET);
+    assert.equal(pa.solanaPay.amount, "150");
+    assert.notEqual(pa.solanaPay.reference, pb.solanaPay.reference);
+    const params = new URLSearchParams(pa.solanaPay.uri.split("?")[1]);
+    assert.equal(params.get("spl-token"), USDC_MINT);
+    assert.equal(params.get("reference"), pa.solanaPay.reference);
   });
 
   test("the public view never exposes the private client note", async () => {
     const { call } = await signIn();
-    await call("POST", "/addresses", { address: ORCHARD[0] });
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const inv = (await call("POST", "/invoices", { ...invoiceBody, clientLabel: "enc1:secret-client" })).json();
     const pub = await app.inject({ method: "GET", url: `/public/invoices/${inv.id}` });
     assert.equal(pub.statusCode, 200);
@@ -146,17 +164,109 @@ describe("address pool and invoices", () => {
   test("invoices are scoped to their creator", async () => {
     const alice = await signIn();
     const bob = await signIn();
-    await alice.call("POST", "/addresses", { address: ORCHARD[0] });
+    await alice.call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const inv = (await alice.call("POST", "/invoices", invoiceBody)).json();
     assert.equal((await bob.call("GET", `/invoices/${inv.id}`)).statusCode, 404);
     assert.equal((await bob.call("POST", `/invoices/${inv.id}/cancel`)).statusCode, 404);
   });
 });
 
+describe("local-currency pricing (CoinGecko)", () => {
+  test("a naira price converts to USDC at the live rate, rounded up, and is held on the checkout", async () => {
+    let rate = 1500;
+    const restore = stubFetch({ "simple/price": () => ({ "usd-coin": { ngn: rate } }) });
+    try {
+      const { call } = await signIn();
+      await call("PUT", "/me/wallet", { solanaAddress: WALLET });
+      const inv = (await call("POST", "/invoices", { ...invoiceBody, currency: "NGN", lineItems: [{ description: "Rice", quantity: 1, unitAmount: "15001" }] })).json();
+      const pub = (await app.inject({ method: "GET", url: `/public/invoices/${inv.id}` })).json();
+      assert.equal(pub.currency, "NGN");
+      assert.equal(pub.usdcDue, "10.01"); // 15001 / 1500 = 10.0007, rounded up to the cent
+      assert.equal(pub.solanaPay.amount, "10.01");
+      // The amount shown is held, even if the rate moves a moment later.
+      rate = 1000;
+      const again = (await app.inject({ method: "GET", url: `/public/invoices/${inv.id}` })).json();
+      assert.equal(again.usdcDue, "10.01");
+    } finally {
+      restore();
+    }
+  });
+
+  test("a non-USD total below 1 USDC can't be paid", async () => {
+    const restore = stubFetch({ "simple/price": () => ({ "usd-coin": { ngn: 1500 } }) });
+    try {
+      const { call } = await signIn();
+      await call("PUT", "/me/wallet", { solanaAddress: WALLET });
+      const inv = (await call("POST", "/invoices", { ...invoiceBody, currency: "NGN", lineItems: [{ description: "Gum", quantity: 1, unitAmount: "100" }] })).json();
+      const pub = (await app.inject({ method: "GET", url: `/public/invoices/${inv.id}` })).json();
+      assert.equal(pub.solanaPay, null);
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("Solana Pay detection", () => {
+  const tx = (owner: string, pre: string, post: string, err: unknown = null) => ({
+    meta: {
+      err,
+      preTokenBalances: [{ owner, mint: USDC_MINT, uiTokenAmount: { amount: pre } }],
+      postTokenBalances: [{ owner, mint: USDC_MINT, uiTokenAmount: { amount: post } }],
+    },
+  });
+
+  test("counts only USDC that landed in the merchant's wallet in a successful transaction", () => {
+    assert.equal(usdcReceived(tx(WALLET, "5000000", "155000000"), WALLET), 150_000_000n);
+    assert.equal(usdcReceived(tx("someone-else", "0", "150000000"), WALLET), 0n);
+    assert.equal(usdcReceived(tx(WALLET, "0", "150000000", { InstructionError: [0, "x"] }), WALLET), 0n);
+    assert.equal(usdcReceived(null, WALLET), 0n);
+  });
+
+  test("a payment carrying the checkout's reference marks it paid, once, and can't pay a second checkout", async () => {
+    const { call } = await signIn();
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
+    const a = (await call("POST", "/invoices", invoiceBody)).json();
+    const b = (await call("POST", "/invoices", invoiceBody)).json();
+    const restore = stubFetch({
+      getSignaturesForAddress: () => ({ result: [{ signature: `sig-shared-${a.id}`, err: null }] }),
+      getTransaction: () => ({ result: tx(WALLET, "0", "150000000") }),
+    });
+    try {
+      const first = await app.inject({ method: "POST", url: `/public/invoices/${a.id}/solana-pay/check` });
+      assert.equal(first.json().status, "PAID");
+      const paid = await prisma.invoice.findUniqueOrThrow({ where: { id: a.id } });
+      assert.equal(paid.solanaPayTx, `sig-shared-${a.id}`);
+      assert.equal(paid.receivedUsdc?.toString(), "150");
+      // The same transaction can't also pay invoice b.
+      const invoiceB = await prisma.invoice.findUniqueOrThrow({ where: { id: b.id } });
+      assert.equal(await checkSolanaPay(invoiceB), false);
+      assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: b.id } })).status, "OPEN");
+    } finally {
+      restore();
+    }
+  });
+
+  test("an underpayment doesn't mark the checkout paid", async () => {
+    const { call } = await signIn();
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
+    const a = (await call("POST", "/invoices", invoiceBody)).json();
+    const restore = stubFetch({
+      getSignaturesForAddress: () => ({ result: [{ signature: `sig-short-${a.id}`, err: null }] }),
+      getTransaction: () => ({ result: tx(WALLET, "0", "149990000") }),
+    });
+    try {
+      const res = await app.inject({ method: "POST", url: `/public/invoices/${a.id}/solana-pay/check` });
+      assert.equal(res.json().status, "OPEN");
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("settlement state", () => {
   async function invoiceWithSwaps(statuses: string[]) {
     const { call } = await signIn();
-    await call("POST", "/addresses", { address: ORCHARD[0] });
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const inv = (await call("POST", "/invoices", invoiceBody)).json();
     const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.id } });
     for (const [i, status] of statuses.entries()) {
@@ -167,13 +277,13 @@ describe("settlement state", () => {
           invoiceId: invoice.id,
           swapType: "EXACT_OUTPUT",
           originAsset: "nep141:sol.omft.near",
-          destinationAsset: "nep141:zec.omft.near",
+          destinationAsset: USDC_SOL,
           amountIn: "1000",
           amountInFormatted: "0.000001",
-          amountOut: "10000000",
-          amountOutFormatted: "0.1",
-          amountOutUsd: "150",
-          recipient: ORCHARD[0]!,
+          amountOut: "75000000",
+          amountOutFormatted: "75",
+          amountOutUsd: "75",
+          recipient: WALLET,
           refundTo: "refund",
           depositAddress: `dep-${invoice.id}-${i}`,
           deadline: new Date(Date.now() + 3_600_000),
@@ -203,14 +313,13 @@ describe("settlement state", () => {
   test("settled swaps mark it PAID and sum what arrived", async () => {
     const { invoice } = await invoiceWithSwaps(["SUCCESS", "SUCCESS", "FAILED"]);
     assert.equal(invoice.status, "PAID");
-    assert.equal(invoice.receivedZats, 20_000_000n);
-    assert.equal(invoice.receivedUsd?.toString(), "300");
+    assert.equal(invoice.receivedUsdc?.toString(), "150");
     assert.ok(invoice.paidAt);
   });
 
   test("money that arrives on a cancelled invoice still marks it paid", async () => {
     const { call } = await signIn();
-    await call("POST", "/addresses", { address: ORCHARD[0] });
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const inv = (await call("POST", "/invoices", invoiceBody)).json();
     assert.equal((await call("POST", `/invoices/${inv.id}/cancel`)).json().status, "CANCELLED");
     const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.id } });
@@ -221,12 +330,12 @@ describe("settlement state", () => {
         invoiceId: invoice.id,
         swapType: "EXACT_OUTPUT",
         originAsset: "nep141:sol.omft.near",
-        destinationAsset: "nep141:zec.omft.near",
+        destinationAsset: USDC_SOL,
         amountIn: "1",
         amountInFormatted: "0",
         amountOut: "5000000",
-        amountOutFormatted: "0.05",
-        recipient: ORCHARD[0]!,
+        amountOutFormatted: "5",
+        recipient: WALLET,
         refundTo: "refund",
         depositAddress: `dep-${invoice.id}-late`,
         deadline: new Date(),
@@ -259,9 +368,9 @@ describe("payment links", () => {
 
   async function creatorWithLink(link: Record<string, unknown>) {
     const creator = await signIn();
-    await creator.call("POST", "/addresses", { addresses: ORCHARD.slice(0, 2) });
+    await creator.call("PUT", "/me/wallet", { solanaAddress: WALLET });
     assert.equal((await creator.call("PUT", "/me/box", { boxPublicKey: boxKey })).statusCode, 200);
-    const res = await creator.call("POST", "/links", { title: "Sticker pack", currency: "ZEC", ...link });
+    const res = await creator.call("POST", "/links", { title: "Sticker pack", currency: "USD", ...link });
     assert.equal(res.statusCode, 201, res.body);
     return { ...creator, link: res.json() };
   }
@@ -277,7 +386,7 @@ describe("payment links", () => {
 
   test("collecting fields needs an encryption key on file", async () => {
     const { call } = await signIn();
-    await call("POST", "/addresses", { address: ORCHARD[0] });
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const res = await call("POST", "/links", { title: "Tee", currency: "USD", amountType: "FIXED", amount: "25", fields });
     assert.equal(res.statusCode, 400);
     assert.match(res.json().error, /encrypted responses/);
@@ -285,7 +394,7 @@ describe("payment links", () => {
 
   test("fixed links validate the price and field definitions", async () => {
     const { call } = await signIn();
-    await call("POST", "/addresses", { address: ORCHARD[0] });
+    await call("PUT", "/me/wallet", { solanaAddress: WALLET });
     assert.equal((await call("POST", "/links", { title: "Tee", currency: "USD", amountType: "FIXED" })).statusCode, 400);
     assert.equal((await call("POST", "/links", { title: "Tee", currency: "USD", amountType: "FIXED", amount: "0.50" })).statusCode, 400);
     assert.equal((await call("POST", "/links", { title: "Tee", currency: "USD", amountType: "FIXED", amount: "10.123" })).statusCode, 400);
@@ -300,21 +409,22 @@ describe("payment links", () => {
   });
 
   test("a payer checkout creates a link payment with sealed responses", async () => {
-    const { call, link } = await creatorWithLink({ amountType: "FIXED", amount: "0.5", fields });
+    const { call, link } = await creatorWithLink({ amountType: "FIXED", amount: "5", fields });
 
     const pub = (await app.inject({ method: "GET", url: `/public/links/${link.id}` })).json();
     assert.equal(pub.boxPublicKey, boxKey);
     assert.equal(pub.fields.length, 2);
 
-    assert.equal((await checkout(link.id, { amount: "0.4", method: "zec", responses: "box1:x" })).statusCode, 400);
-    assert.equal((await checkout(link.id, { amount: "0.5", method: "zec" })).statusCode, 400);
-    assert.equal((await checkout(link.id, { amount: "0.5", method: "zec", responses: '{"email":"a@b.c"}' })).statusCode, 400);
+    assert.equal((await checkout(link.id, { amount: "4", method: "solana_pay", responses: "box1:x" })).statusCode, 400);
+    assert.equal((await checkout(link.id, { amount: "5", method: "solana_pay" })).statusCode, 400);
+    assert.equal((await checkout(link.id, { amount: "5", method: "solana_pay", responses: '{"email":"a@b.c"}' })).statusCode, 400);
 
-    const ok = await checkout(link.id, { amount: "0.5", method: "zec", responses: "box1:sealed" });
+    const ok = await checkout(link.id, { amount: "5", method: "solana_pay", responses: "box1:sealed" });
     assert.equal(ok.statusCode, 201, ok.body);
     const { invoice, swap } = ok.json();
     assert.equal(swap, null);
-    assert.equal(invoice.amount, "0.5");
+    assert.equal(invoice.amount, "5");
+    assert.equal(invoice.solanaPay.amount, "5");
     assert.ok(!JSON.stringify(invoice).includes("box1:"), "responses never go back to the payer");
 
     // Link payments live under the link, not the invoice list.
@@ -326,14 +436,14 @@ describe("payment links", () => {
   });
 
   test("custom amounts respect bounds, and paused links stop taking payments", async () => {
-    const { call, link } = await creatorWithLink({ amountType: "CUSTOM", minAmount: "0.01", maxAmount: "2", presets: ["0.1", "0.5"] });
-    assert.equal((await checkout(link.id, { amount: "0.005", method: "zec" })).statusCode, 400);
-    assert.equal((await checkout(link.id, { amount: "3", method: "zec" })).statusCode, 400);
-    assert.equal((await checkout(link.id, { amount: "1.25", method: "zec" })).statusCode, 201);
+    const { call, link } = await creatorWithLink({ amountType: "CUSTOM", minAmount: "2", maxAmount: "20", presets: ["5", "10"] });
+    assert.equal((await checkout(link.id, { amount: "1.5", method: "solana_pay" })).statusCode, 400);
+    assert.equal((await checkout(link.id, { amount: "30", method: "solana_pay" })).statusCode, 400);
+    assert.equal((await checkout(link.id, { amount: "12.5", method: "solana_pay" })).statusCode, 201);
 
     const paused = await call("PATCH", `/links/${link.id}`, { active: false });
     assert.equal(paused.json().active, false);
-    assert.equal((await checkout(link.id, { amount: "1", method: "zec" })).statusCode, 409);
+    assert.equal((await checkout(link.id, { amount: "3", method: "solana_pay" })).statusCode, 409);
   });
 
   test("links are scoped to their creator", async () => {
@@ -346,16 +456,16 @@ describe("payment links", () => {
   });
 
   test("editing a link adds fields and changes pricing for new payments only", async () => {
-    const { call, link } = await creatorWithLink({ amountType: "FIXED", amount: "0.5" });
-    const first = await checkout(link.id, { amount: "0.5", method: "zec" });
+    const { call, link } = await creatorWithLink({ amountType: "FIXED", amount: "5" });
+    const first = await checkout(link.id, { amount: "5", method: "solana_pay" });
     assert.equal(first.statusCode, 201, first.body);
 
     const edited = await call("PUT", `/links/${link.id}`, {
       title: "Sticker pack v2",
-      currency: "ZEC",
+      currency: "USD",
       amountType: "CUSTOM",
-      minAmount: "0.1",
-      presets: ["0.2"],
+      minAmount: "2",
+      presets: ["8"],
       fields,
     });
     assert.equal(edited.statusCode, 200, edited.body);
@@ -369,12 +479,12 @@ describe("payment links", () => {
     // Payers now see the new fields and must answer them; the old fixed price no longer applies.
     const pub = (await app.inject({ method: "GET", url: `/public/links/${link.id}` })).json();
     assert.deepEqual(pub.fields.map((f: { id: string }) => f.id), ["email", "size"]);
-    assert.equal((await checkout(link.id, { amount: "0.3", method: "zec" })).statusCode, 400);
-    assert.equal((await checkout(link.id, { amount: "0.3", method: "zec", responses: "box1:sealed" })).statusCode, 201);
+    assert.equal((await checkout(link.id, { amount: "3", method: "solana_pay" })).statusCode, 400);
+    assert.equal((await checkout(link.id, { amount: "3", method: "solana_pay", responses: "box1:sealed" })).statusCode, 201);
 
     // The earlier payment keeps its own amount.
     const detail = (await call("GET", `/links/${link.id}`)).json();
-    assert.deepEqual(detail.payments.map((p: { amount: string }) => p.amount).sort(), ["0.3", "0.5"]);
+    assert.deepEqual(detail.payments.map((p: { amount: string }) => p.amount).sort(), ["3", "5"]);
 
     // Edits are validated like new links.
     const bad = await call("PUT", `/links/${link.id}`, { title: "Tee", currency: "USD", amountType: "FIXED", amount: "0.50" });
@@ -387,7 +497,7 @@ describe("editing invoices and client details", () => {
 
   async function openInvoice(extra: Record<string, unknown> = {}) {
     const creator = await signIn();
-    await creator.call("POST", "/addresses", { address: ORCHARD[0] });
+    await creator.call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const inv = (await creator.call("POST", "/invoices", { ...invoiceBody, ...client, ...extra })).json();
     return { ...creator, inv };
   }
@@ -400,12 +510,12 @@ describe("editing invoices and client details", () => {
         invoiceId,
         swapType: "EXACT_OUTPUT",
         originAsset: "nep141:sol.omft.near",
-        destinationAsset: "nep141:zec.omft.near",
+        destinationAsset: USDC_SOL,
         amountIn: "1",
         amountInFormatted: "1",
-        amountOut: "10000000",
-        amountOutFormatted: "0.1",
-        recipient: ORCHARD[0]!,
+        amountOut: "150000000",
+        amountOutFormatted: "150",
+        recipient: WALLET,
         refundTo: "refund",
         depositAddress: `dep-${invoiceId}-${deadline.getTime()}`,
         deadline,
@@ -493,7 +603,7 @@ describe("merchant API", () => {
   /** A merchant with an address pool and a secret key; `v1` calls the public API with it. */
   async function merchant() {
     const creator = await signIn();
-    await creator.call("POST", "/addresses", { addresses: ORCHARD.slice(0, 3) });
+    await creator.call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const created = await creator.call("POST", "/api-keys", { name: "Store backend" });
     assert.equal(created.statusCode, 201, created.body);
     const { secret, key } = created.json();
@@ -733,7 +843,7 @@ describe("point of sale terminals", () => {
   /** A merchant with addresses and a terminal paired through the dashboard code. */
   async function pairedTerminal() {
     const m = await signIn();
-    await m.call("POST", "/addresses", { addresses: ORCHARD.slice(0, 3) });
+    await m.call("PUT", "/me/wallet", { solanaAddress: WALLET });
     const { code } = (await m.call("POST", "/pos-devices/pairing-code")).json();
     assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
     const paired = await app.inject({ method: "POST", url: "/terminal/pair", payload: { code: code.toLowerCase(), deviceName: "Senraise H10" } });

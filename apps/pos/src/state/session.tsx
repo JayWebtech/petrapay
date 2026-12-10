@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, forgetPairing, onTerminalRemoved, restorePairing } from '../api/client';
-import type { Currency, Me } from '../api/types';
+import { CURRENCIES, type Currency, type Me } from '../api/types';
 import { secureStore } from '../native/secureStore';
 
 /**
@@ -49,7 +49,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const [paired, saved] = await Promise.all([restorePairing(), secureStore.get(PREFS_KEY)]);
     if (saved) {
       try {
-        setPrefsState({ ...DEFAULT_PREFS, ...JSON.parse(saved) });
+        const loaded: Preferences = { ...DEFAULT_PREFS, ...JSON.parse(saved) };
+        // A currency this build no longer supports (e.g. ZEC from an older install) falls back to USD.
+        if (!CURRENCIES.includes(loaded.currency)) loaded.currency = DEFAULT_PREFS.currency;
+        setPrefsState(loaded);
       } catch {
         // Ignore a corrupt preferences blob.
       }

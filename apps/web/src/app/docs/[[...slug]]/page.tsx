@@ -7,7 +7,7 @@ import { ALL_PAGES, docHref, findPage } from "@/components/docs/nav";
 import { Checkout, Invoices, PaymentLinks, PointOfSale, Withdrawals } from "@/components/docs/pages/accept";
 import { ApiCheckouts, ApiOverview, ApiPaymentLinks, Sdk, Testing, WebhookSignatures, Webhooks } from "@/components/docs/pages/developers";
 import { Concepts, Introduction, Quickstart } from "@/components/docs/pages/getting-started";
-import { Fees, Faq, Privacy, SelfHosting } from "@/components/docs/pages/resources";
+import { Currencies, Fees, Faq, SelfHosting } from "@/components/docs/pages/resources";
 import { TableOfContents } from "@/components/docs/shell";
 
 const CONTENT: Record<string, ComponentType> = {
@@ -26,7 +26,7 @@ const CONTENT: Record<string, ComponentType> = {
   webhooks: Webhooks,
   "webhooks/signatures": WebhookSignatures,
   testing: Testing,
-  privacy: Privacy,
+  currencies: Currencies,
   fees: Fees,
   "self-hosting": SelfHosting,
   faq: Faq,

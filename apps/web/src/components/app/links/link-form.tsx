@@ -1,6 +1,6 @@
 "use client";
 
-import { LINK_FIELD_TYPES, createLinkSchema, type LinkField, type LinkFieldType, type PaymentLinkDTO } from "@petrapay/shared";
+import { LINK_FIELD_TYPES, createLinkSchema, type Currency, type LinkField, type LinkFieldType, type PaymentLinkDTO } from "@petrapay/shared";
 import { AtSign, ChevronDown, HandCoins, Lock, MapPin, Phone, Plus, Tag, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -14,7 +14,7 @@ import { UnlockWithPhrase } from "@/components/app/links/unlock-box";
 import { useToast } from "@/components/app/toaster";
 import { StatefulButton, type ButtonState } from "@/components/motion/button";
 import { Switch } from "@/components/motion/switch";
-import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { CurrencySelect } from "@/components/app/currency-select";
 import { useDeviceBoxKey } from "@/hooks/use-responses";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -71,7 +71,7 @@ export function LinkForm({ link }: { link?: PaymentLinkDTO }) {
   const deviceBox = useDeviceBoxKey();
   const [title, setTitle] = useState(link?.title ?? "");
   const [description, setDescription] = useState(link?.description ?? "");
-  const [currency, setCurrency] = useState<"USD" | "ZEC">(link?.currency ?? "USD");
+  const [currency, setCurrency] = useState<Currency>(link?.currency ?? "USD");
   const [amountType, setAmountType] = useState<"FIXED" | "CUSTOM">(link?.amountType ?? "FIXED");
   const [amount, setAmount] = useState(link?.amount ?? "");
   const [minAmount, setMinAmount] = useState(link?.minAmount ?? "");
@@ -151,21 +151,19 @@ export function LinkForm({ link }: { link?: PaymentLinkDTO }) {
     }
   };
 
-  if (!editing && me && me.totalAddresses === 0) {
+  if (!editing && me && !me.solanaAddress) {
     return (
       <div className="card mx-auto max-w-lg p-8 text-center">
-        <h1 className="text-xl font-semibold">Add a shielded address first</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Payments settle directly to your Zcash wallet. Add a unified address (u1…) from Zashi so we know where to send funds.
-        </p>
-        <Link href="/dashboard/addresses" className="btn-solid mt-6 h-10 rounded-xl px-5 text-sm font-semibold">
-          Add addresses
+        <h1 className="text-xl font-semibold">Add your Solana wallet first</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Payments arrive in your own Solana wallet as USDC. Add its address so we know where to send funds.</p>
+        <Link href="/dashboard/wallet" className="btn-solid mt-6 h-10 rounded-xl px-5 text-sm font-semibold">
+          Add wallet
         </Link>
       </div>
     );
   }
 
-  const unit = currency === "USD" ? "$" : "ZEC";
+  const unit = currency === "USD" ? "$" : currency;
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -199,12 +197,7 @@ export function LinkForm({ link }: { link?: PaymentLinkDTO }) {
         <div className="card p-5">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-medium">Pricing</p>
-            <Tabs value={currency} onValueChange={(v) => setCurrency(v as "USD" | "ZEC")} variant="segment">
-              <TabsList>
-                <TabsTrigger value="USD">USD</TabsTrigger>
-                <TabsTrigger value="ZEC">ZEC</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <CurrencySelect value={currency} onChange={setCurrency} />
           </div>
 
           <div role="radiogroup" aria-label="Amount" className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -251,7 +244,7 @@ export function LinkForm({ link }: { link?: PaymentLinkDTO }) {
                         unit={unit}
                         value={minAmount}
                         onChange={setMinAmount}
-                        placeholder={currency === "USD" ? "1.00" : "0.001"}
+                        placeholder="1.00"
                       />
                     </div>
                     <div>
@@ -303,7 +296,7 @@ export function LinkForm({ link }: { link?: PaymentLinkDTO }) {
                                 addPreset();
                               }
                             }}
-                            placeholder={currency === "USD" ? "10" : "0.1"}
+                            placeholder="10"
                             className="w-16 bg-transparent text-sm tabular outline-none placeholder:text-muted-foreground/60"
                           />
                           <button

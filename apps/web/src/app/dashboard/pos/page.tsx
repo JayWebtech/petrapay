@@ -18,7 +18,7 @@ const when = (iso: string | null) => (iso ? formatDate(iso, { month: "short", da
 const STEPS = [
   { icon: Smartphone, title: "Install PetraPay POS", body: "On your Android payment terminal (e.g. Senraise H10)." },
   { icon: Store, title: "Pair it with a code", body: "Enter the code from this page. Each terminal gets its own access." },
-  { icon: QrCode, title: "Charge customers", body: "Type the amount; the customer scans and pays with any token or shielded ZEC." },
+  { icon: QrCode, title: "Charge customers", body: "Type the amount in your currency; the customer scans and pays with any token or Solana Pay." },
   { icon: Printer, title: "Print the receipt", body: "The terminal prints as soon as the payment lands." },
 ];
 
@@ -67,7 +67,7 @@ export default function PointOfSalePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Point of sale" description="Take in-person payments on an Android terminal and print receipts. Every sale settles to a fresh shielded address." />
+      <PageHeader title="Point of sale" description="Take in-person payments on an Android terminal and print receipts. Every sale arrives in your wallet as USDC." />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">

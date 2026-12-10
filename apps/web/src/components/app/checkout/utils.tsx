@@ -1,20 +1,22 @@
-import { formatAmount, formatUsd, type TokenDTO } from "@petrapay/shared";
+import { formatMoney, type Currency, type TokenDTO } from "@petrapay/shared";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-type Priced = { currency: "USD" | "ZEC"; amount: string; zecPriceUsd: number | null };
-
-/** The amount's value in USD, if we can price it. */
-export function invoiceUsd(invoice: Priced): number | null {
-  const n = Number(invoice.amount);
+/**
+ * The amount's value in USD (≈ USDC), if we can price it: 1:1 for USD, else via the CoinGecko rate.
+ * `usdcDue` (an invoice's locked USDC amount) wins when known.
+ */
+export function invoiceUsd(p: { currency: Currency; amount: string; usdcDue?: string | null; fiatPerUsdc?: number | null }): number | null {
+  if (p.usdcDue) return Number(p.usdcDue);
+  const n = Number(p.amount);
   if (!(n > 0)) return null;
-  if (invoice.currency === "USD") return n;
-  return invoice.zecPriceUsd ? n * invoice.zecPriceUsd : null;
+  if (p.currency === "USD") return n;
+  return p.fiatPerUsdc ? n / p.fiatPerUsdc : null;
 }
 
-export function amountLabel(invoice: { currency: "USD" | "ZEC"; amount: string }) {
-  return invoice.currency === "USD" ? formatUsd(invoice.amount) : `${formatAmount(invoice.amount, 8)} ZEC`;
+export function amountLabel(invoice: { currency: Currency; amount: string }) {
+  return formatMoney(invoice.amount, invoice.currency);
 }
 
 /** Rough amount of `token` this costs, before fees. The quote gives the exact figure. */
@@ -32,7 +34,7 @@ export function AmountHeading({
   placeholder,
   className,
 }: {
-  currency: "USD" | "ZEC";
+  currency: Currency;
   amount: string | null;
   placeholder?: string;
   className?: string;
@@ -40,7 +42,7 @@ export function AmountHeading({
   const base = cn("text-[40px] leading-none font-semibold tracking-[-0.04em] tabular sm:text-5xl lg:text-6xl", className);
   if (!amount || !(Number(amount) > 0)) return <h2 className={cn(base, "text-foreground/30")}>{placeholder ?? "—"}</h2>;
   const total = amountLabel({ currency, amount });
-  const [whole, cents] = currency === "USD" ? total.split(".") : [total, undefined];
+  const [whole, cents] = total.split(".");
   return (
     <h2 className={base}>
       {whole}
@@ -87,5 +89,18 @@ export function OrDivider({ children }: { children: ReactNode }) {
       {children}
       <span className="h-px flex-1 bg-border" />
     </div>
+  );
+}
+
+/** "≈ 69.61 USDC" under a local-currency price, with CoinGecko credited for the rate. */
+export function UsdcEquivalent({ currency, usdc }: { currency: Currency; usdc: number | null }) {
+  if (currency === "USD" || !usdc) return null;
+  return (
+    <p className="mt-1.5 text-sm text-muted-foreground tabular">
+      ≈ {usdc.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC · rate by{" "}
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+        CoinGecko
+      </a>
+    </p>
   );
 }

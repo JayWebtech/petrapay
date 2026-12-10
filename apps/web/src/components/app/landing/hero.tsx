@@ -11,7 +11,7 @@ import heroImage from "../../../../public/bg-4.png";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const LINE_ONE = ["Get", "paid", "in", "any", "token."];
-const LINE_TWO = ["Keep", "it", "shielded."];
+const LINE_TWO = ["Receive", "USDC", "on", "Solana."];
 
 /** Word-by-word reveal. `wordClassName` applies per word so gradient text survives each word's own transform layer. */
 function Words({ words, delay, wordClassName }: { words: string[]; delay: number; wordClassName?: string }) {
@@ -85,7 +85,7 @@ export function Hero() {
             <span className="inline-flex items-center gap-1 rounded-full bg-[#f5deb0] px-2 py-0.5 font-medium text-[#1b1440]">
               <Lock className="size-3" /> New
             </span>
-            Shielded ZEC settlement
+            Solana Pay + live CoinGecko rates
           </motion.span>
 
           <h1 className="mt-7 text-[2.6rem] leading-[1] font-semibold tracking-[-0.045em] sm:text-6xl md:text-[5.5rem]">
@@ -100,8 +100,8 @@ export function Hero() {
             transition={{ duration: 0.8, delay: 0.75, ease: EASE }}
             className="mt-7 max-w-xl text-base leading-relaxed text-pretty text-white/75 md:text-lg"
           >
-            Checkout, payment links, in-store POS and a developer API for businesses, online stores and creators. Customers pay with
-            whatever they hold, on any chain. You receive shielded Zcash.
+            Checkout, payment links, in-store POS and a developer API for businesses, online stores and creators. Price in naira, euros or
+            pesos; customers pay with whatever they hold, on any chain. You receive USDC in your own Solana wallet.
           </motion.p>
 
           <motion.div

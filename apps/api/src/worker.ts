@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./db.ts";
 import { env } from "./env.ts";
+import { sweepSolanaPay } from "./services/solana-pay.ts";
 import { refreshSwap } from "./services/swaps.ts";
 import { deliverDueWebhooks, emitCheckoutEvent } from "./services/webhooks.ts";
 
@@ -81,6 +82,7 @@ export function startWorker(log: FastifyBaseLogger) {
           log.warn({ err, swap: swap.id }, "swap refresh failed");
         }
       }
+      await sweepSolanaPay(log);
     } catch (err) {
       log.error({ err }, "worker tick failed");
     } finally {

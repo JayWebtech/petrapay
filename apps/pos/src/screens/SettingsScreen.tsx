@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { api } from '../api/client';
-import { Banner, Button, Card, ErrorText, KeyValue, Screen, Segmented, T } from '../components/ui';
+import { CURRENCIES } from '../api/types';
+import { Banner, Button, Card, ErrorText, Icon, KeyValue, Screen, T } from '../components/ui';
+import { CURRENCY_NAME, SYMBOL } from '../lib/format';
 import { testPage } from '../lib/receipt';
 import { usePrinter } from '../native/usePrinter';
 import { useNav } from '../navigation';
@@ -28,19 +30,28 @@ export function SettingsScreen() {
       <T v="caption" style={styles.section}>SALES</T>
       <Card>
         <T v="label">Charge in</T>
-        <Segmented
-          style={{ marginTop: space.sm }}
-          options={[
-            { value: 'USD', label: 'US dollars' },
-            { value: 'ZEC', label: 'ZEC' },
-          ]}
-          value={prefs.currency}
-          onChange={(currency) => setPrefs({ currency })}
-        />
+        <View style={{ marginTop: space.sm }} accessibilityRole="radiogroup">
+          {CURRENCIES.map((c) => {
+            const selected = prefs.currency === c;
+            return (
+              <Pressable
+                key={c}
+                onPress={() => setPrefs({ currency: c })}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [styles.currency, pressed && { backgroundColor: colors.muted }]}
+              >
+                <T v="label" style={{ width: 40 }}>{SYMBOL[c]}</T>
+                <T v="body" style={{ flex: 1 }}>{CURRENCY_NAME[c]}</T>
+                {selected ? <Icon name="check" size={18} color={colors.primary} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
         <T v="small" style={{ marginTop: space.sm }}>
           {prefs.currency === 'USD'
-            ? 'You receive ZEC worth the dollar amount at the moment the customer pays.'
-            : 'You receive exactly the ZEC amount you charge.'}
+            ? 'You receive exactly this many USDC.'
+            : 'You receive the USDC value, at the live CoinGecko rate when the customer pays.'}
         </T>
       </Card>
 
@@ -98,5 +109,6 @@ export function SettingsScreen() {
 
 const styles = StyleSheet.create({
   section: { marginTop: space.xl, marginBottom: space.sm, letterSpacing: 0.6 },
+  currency: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 });

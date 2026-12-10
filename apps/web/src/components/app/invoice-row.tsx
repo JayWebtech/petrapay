@@ -1,9 +1,9 @@
 "use client";
 
-import { formatAmount, formatUsd, type InvoiceDTO } from "@petrapay/shared";
+import { formatMoney, type InvoiceDTO } from "@petrapay/shared";
 
 export function formatInvoiceAmount(invoice: Pick<InvoiceDTO, "currency" | "amount">) {
-  return invoice.currency === "USD" ? formatUsd(invoice.amount) : `${formatAmount(invoice.amount, 8)} ZEC`;
+  return formatMoney(invoice.amount, invoice.currency);
 }
 
 export function payUrl(id: string) {

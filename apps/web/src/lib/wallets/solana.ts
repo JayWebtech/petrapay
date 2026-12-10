@@ -43,8 +43,11 @@ export async function connectSolana(): Promise<string> {
   return publicKey.toBase58();
 }
 
-/** Sends SOL or an SPL token (classic or Token-2022) to the deposit address. Returns the signature. */
-export async function payWithSolana(args: { to: string; amount: bigint; mint?: string; decimals: number }): Promise<string> {
+/**
+ * Sends SOL or an SPL token (classic or Token-2022). `reference` (Solana Pay) is attached to the
+ * transfer as a read-only account so the payment can be found by it. Returns the signature.
+ */
+export async function payWithSolana(args: { to: string; amount: bigint; mint?: string; decimals: number; reference?: string }): Promise<string> {
   const p = provider();
   if (!p) throw new Error("No Solana wallet found");
   const { publicKey: payer } = await p.connect();
@@ -52,8 +55,13 @@ export async function payWithSolana(args: { to: string; amount: bigint; mint?: s
   const to = new PublicKey(args.to);
   const tx = new Transaction();
 
+  const withReference = <T extends { keys: { pubkey: PublicKey; isSigner: boolean; isWritable: boolean }[] }>(ix: T): T => {
+    if (args.reference) ix.keys.push({ pubkey: new PublicKey(args.reference), isSigner: false, isWritable: false });
+    return ix;
+  };
+
   if (!args.mint) {
-    tx.add(SystemProgram.transfer({ fromPubkey: payer, toPubkey: to, lamports: args.amount }));
+    tx.add(withReference(SystemProgram.transfer({ fromPubkey: payer, toPubkey: to, lamports: args.amount })));
   } else {
     const mint = new PublicKey(args.mint);
     const mintInfo = await connection.getAccountInfo(mint);
@@ -64,7 +72,7 @@ export async function payWithSolana(args: { to: string; amount: bigint; mint?: s
     tx.add(
       // The deposit address may not have a token account yet; the payer funds its creation.
       createAssociatedTokenAccountIdempotentInstruction(payer, toAta, to, mint, programId),
-      createTransferCheckedInstruction(fromAta, mint, toAta, payer, args.amount, args.decimals, [], programId),
+      withReference(createTransferCheckedInstruction(fromAta, mint, toAta, payer, args.amount, args.decimals, [], programId)),
     );
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { chainMeta, formatAmount, formatUsd, shortAddress, type InvoiceDTO } from "@petrapay/shared";
+import { chainMeta, formatAmount, formatMoney, shortAddress, type InvoiceDTO } from "@petrapay/shared";
 import { ArrowLeft, Check, ExternalLink, Eye, EyeOff, FileText, Link2, Lock, Mail, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -86,20 +86,25 @@ export default function InvoiceDetailPage() {
     if (sw.status === "SUCCESS" && sw.settledAt)
       events.push({
         at: sw.settledAt,
-        title: "Payment settled, shielded",
-        detail: `${formatAmount(sw.amountOutFormatted, 6)} ZEC delivered`,
+        title: "Payment settled",
+        detail: `${formatAmount(sw.amountOutFormatted, 2)} USDC delivered on Solana`,
         tone: "done",
       });
     if (sw.status === "REFUNDED") events.push({ at: sw.createdAt, title: "Payment refunded to client", detail: how, tone: "warn" });
     if (sw.status === "FAILED") events.push({ at: sw.createdAt, title: "Payment failed", detail: how, tone: "warn" });
   }
   if (invoice.editedAt) events.push({ at: invoice.editedAt, title: "Invoice edited", tone: "info" });
-  if (invoice.payerMarkedPaidAt) events.push({ at: invoice.payerMarkedPaidAt, title: "Client reported a direct ZEC payment", tone: "info" });
-  if (invoice.paidAt) events.push({ at: invoice.paidAt, title: "Invoice paid", tone: "done" });
+  if (invoice.paidAt)
+    events.push({
+      at: invoice.paidAt,
+      title: invoice.solanaPayTx ? "Paid with Solana Pay" : "Invoice paid",
+      detail: invoice.solanaPayTx && invoice.receivedUsdc ? `${formatAmount(invoice.receivedUsdc, 2)} USDC received` : undefined,
+      tone: "done",
+    });
   events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
   const when = (iso: string) => formatDate(iso, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-  const amount = invoice.currency === "USD" ? formatUsd(invoice.amount) : formatAmount(invoice.amount, 8);
+  const amount = formatMoney(invoice.amount, invoice.currency);
 
   return (
     <div className="space-y-8">
@@ -174,19 +179,6 @@ export default function InvoiceDetailPage() {
         </div>
       </div>
 
-      {invoice.payerMarkedPaidAt && invoice.status === "OPEN" ? (
-        <div className="flex gap-3 rounded-2xl border border-primary/25 bg-[#f6f5fe] p-4 text-sm">
-          <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
-          <div>
-            <p className="font-semibold">Your client says they paid in ZEC directly</p>
-            <p className="mt-1 text-muted-foreground">
-              Reported {when(invoice.payerMarkedPaidAt)}. Shielded payments are invisible to PetraPay, so check your wallet, then mark the invoice
-              paid.
-            </p>
-          </div>
-        </div>
-      ) : null}
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-6">
           {invoice.link ? (
@@ -243,7 +235,7 @@ export default function InvoiceDetailPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {invoice.lineItems.map((item, i) => {
-                  const fmt = (n: number) => (invoice.currency === "USD" ? formatUsd(n) : `${formatAmount(n, 8)} ZEC`);
+                  const fmt = (n: number) => formatMoney(n, invoice.currency);
                   return (
                     <tr key={i}>
                       <td className="py-3 pr-3 pl-5">{item.description}</td>
@@ -305,7 +297,7 @@ export default function InvoiceDetailPage() {
                         <td className="px-3 py-3">
                           <SwapPill status={sw.status} />
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap tabular">{formatAmount(sw.amountOutFormatted, 6)} ZEC</td>
+                        <td className="px-3 py-3 whitespace-nowrap tabular">{formatAmount(sw.amountOutFormatted, 2)} USDC</td>
                         <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
                           {formatDate(sw.createdAt, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                         </td>
@@ -352,9 +344,9 @@ export default function InvoiceDetailPage() {
               <Detail label="Created">{formatDate(invoice.createdAt, { month: "short", day: "numeric", year: "numeric" })}</Detail>
               <Detail label="Due">{invoice.dueDate ? formatDate(invoice.dueDate, { month: "short", day: "numeric", year: "numeric" }) : "—"}</Detail>
               <Detail label="Received">
-                {invoice.receivedZec ? (
+                {invoice.receivedUsdc ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <Lock className="size-3.5 text-primary" /> {formatAmount(invoice.receivedZec, 6)} ZEC
+                    <TokenIcon symbol="USDC" chain="sol" size={14} /> {formatAmount(invoice.receivedUsdc, 2)} USDC
                   </span>
                 ) : (
                   "—"
@@ -372,9 +364,12 @@ export default function InvoiceDetailPage() {
                   {revealed ? invoice.settlementAddress : shortAddress(invoice.settlementAddress, 10, 8)}
                 </dd>
                 <dd className="mt-1.5 text-xs text-muted-foreground">
-                  {invoice.addressReused
-                    ? "Reused your default address (pool was empty), so it can be linked to other invoices."
-                    : "Single-use shielded address. No other invoice pays to it."}
+                  Your Solana wallet when this invoice was created.{" "}
+                  {invoice.solanaPayTx ? (
+                    <a href={`https://solscan.io/tx/${invoice.solanaPayTx}`} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
+                      View payment on Solscan
+                    </a>
+                  ) : null}
                 </dd>
               </div>
             </dl>

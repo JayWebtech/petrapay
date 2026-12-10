@@ -1,4 +1,4 @@
-import { formatAmount, formatUsd, type PublicInvoiceDTO } from "@petrapay/shared";
+import { formatMoney, type PublicInvoiceDTO } from "@petrapay/shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
@@ -12,10 +12,10 @@ export async function generateMetadata({ params }: PageProps<"/pay/[id]">): Prom
   const { id } = await params;
   const invoice = await load(id);
   if (!invoice) return { title: "Invoice not found" };
-  const amount = invoice.currency === "USD" ? formatUsd(invoice.amount) : `${formatAmount(invoice.amount, 8)} ZEC`;
+  const amount = formatMoney(invoice.amount, invoice.currency);
   return {
     title: `${amount} · ${invoice.creatorName}`,
-    description: `${invoice.title}. Pay with USDC, SOL, ETH or 100+ other tokens.`,
+    description: `${invoice.title}. Pay with USDC, SOL, ETH or 190+ other tokens.`,
     robots: { index: false, follow: false },
   };
 }
@@ -25,6 +25,6 @@ export default async function PayPage({ params, searchParams }: PageProps<"/pay/
   const { method } = await searchParams;
   const invoice = await load(id);
   if (!invoice) notFound();
-  // Payment links hand over with ?method=zec when the payer chose to pay from a Zcash wallet.
-  return <Checkout initial={invoice} initialView={method === "zec" ? "zec" : "choose"} />;
+  // Payment links hand over with ?method=solana when the payer chose Solana Pay.
+  return <Checkout initial={invoice} initialView={method === "solana" ? "solana" : "choose"} />;
 }

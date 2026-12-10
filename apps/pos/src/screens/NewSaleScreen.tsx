@@ -2,10 +2,9 @@ import React, { useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, ApiError } from '../api/client';
-import type { Currency } from '../api/types';
 import { Keypad } from '../components/Keypad';
 import { usePop, useShake } from '../components/motion';
-import { Button, ErrorText, IconButton, Segmented, T } from '../components/ui';
+import { Badge, Button, ErrorText, IconButton, T } from '../components/ui';
 import { DECIMALS, MINIMUM, money, newKey, typedAmount } from '../lib/format';
 import { useNav } from '../navigation';
 import { useSession } from '../state/session';
@@ -17,8 +16,9 @@ import { colors, space, type } from '../theme';
  */
 export function NewSaleScreen() {
   const nav = useNav();
-  const { prefs, setPrefs } = useSession();
-  const [currency, setCurrency] = useState<Currency>(prefs.currency);
+  const { prefs } = useSession();
+  // The till charges in the currency picked in Settings; the customer pays in any token.
+  const currency = prefs.currency;
   const [raw, setRaw] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,24 +64,7 @@ export function NewSaleScreen() {
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <IconButton name="arrow-left" label="Back" onPress={nav.pop} />
-        <Segmented
-          compact
-          style={{ width: 136 }}
-          options={[
-            { value: 'USD', label: 'USD $' },
-            { value: 'ZEC', label: 'ZEC' },
-          ]}
-          value={currency}
-          onChange={(c) => {
-            setCurrency(c);
-            setPrefs({ currency: c });
-            setRaw((r) => {
-              const [, frac] = r.split('.');
-              return frac && frac.length > DECIMALS[c] ? r.slice(0, r.length - (frac.length - DECIMALS[c])) : r;
-            });
-            key.current = newKey();
-          }}
-        />
+        <Badge label={currency} />
         <View style={{ width: 42 }} />
       </View>
 
@@ -97,7 +80,7 @@ export function NewSaleScreen() {
           {tooSmall
             ? `The minimum charge is ${money(MINIMUM[currency], currency)}`
             : amount > 0
-              ? 'The customer pays with any token; you receive shielded ZEC'
+              ? 'The customer pays with any token; you receive USDC on Solana'
               : 'Enter the amount to charge'}
         </T>
         <ErrorText error={error} />

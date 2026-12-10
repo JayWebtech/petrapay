@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCIES, type Currency } from "./amount.ts";
 
 // ---------- Request schemas (validated on the API, reused by forms) ----------
 
@@ -25,7 +26,7 @@ export const createInvoiceSchema = z.object({
   /** Optional "billed to" details, shown on the payment page. */
   clientName: z.preprocess(blankToNull, z.string().max(120).nullable().optional()),
   clientEmail: z.preprocess(blankToNull, z.email("Enter a valid email address").max(200).nullable().optional()),
-  currency: z.enum(["USD", "ZEC"]),
+  currency: z.enum(CURRENCIES),
   lineItems: z.array(lineItemSchema).min(1).max(50),
   dueDate: z.iso.datetime().nullable().optional(),
 });
@@ -35,14 +36,9 @@ export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;
 export const updateInvoiceSchema = createInvoiceSchema;
 export type UpdateInvoiceInput = z.infer<typeof updateInvoiceSchema>;
 
-export const addAddressSchema = z.object({
-  address: z.string().trim().min(10).max(1000),
-  label: z.string().trim().max(60).optional(),
-});
-
-export const addAddressesSchema = z.object({
-  addresses: z.array(z.string().trim().min(10).max(1000)).min(1).max(200),
-  label: z.string().trim().max(60).optional(),
+/** The merchant's Solana wallet, where USDC is delivered. */
+export const walletSchema = z.object({
+  solanaAddress: z.string().trim().min(32).max(44),
 });
 
 export const payQuoteSchema = z.object({
@@ -55,8 +51,8 @@ export type PayQuoteInput = z.infer<typeof payQuoteSchema>;
 export const withdrawQuoteSchema = z.object({
   destinationAsset: z.string().min(3).max(200),
   recipient: z.string().trim().min(2).max(200),
-  amountZec: decimalString,
-  refundTo: z.string().trim().min(10).max(1000),
+  /** USDC to convert, sent from the merchant's Solana wallet. */
+  amountUsdc: decimalString,
   dry: z.boolean(),
 });
 export type WithdrawQuoteInput = z.infer<typeof withdrawQuoteSchema>;
@@ -83,7 +79,7 @@ export const createLinkSchema = z
   .object({
     title: z.string().trim().min(1, "Give the link a title").max(120),
     description: z.string().trim().max(2000).optional(),
-    currency: z.enum(["USD", "ZEC"]),
+    currency: z.enum(CURRENCIES),
     amountType: z.enum(["FIXED", "CUSTOM"]),
     amount: optionalDecimal,
     minAmount: optionalDecimal,
@@ -115,7 +111,8 @@ export const linkCheckoutSchema = z.object({
   amount: decimalString,
   /** Form responses sealed to the creator's box key ("box1:…"). */
   responses: z.string().max(16_000).optional(),
-  method: z.enum(["token", "zec"]),
+  /** "token": any token through the swap network. "solana_pay": USDC sent directly on Solana. */
+  method: z.enum(["token", "solana_pay"]),
   originAsset: z.string().min(3).max(200).optional(),
   refundTo: z.string().trim().max(200).optional(),
 });
@@ -230,16 +227,18 @@ export type InvoiceDTO = {
   reference: string | null;
   metadata: Record<string, string> | null;
   expiresAt: string | null;
-  currency: "USD" | "ZEC";
+  currency: Currency;
   amount: string;
   lineItems: LineItem[];
   status: InvoiceStatus;
   dueDate: string | null;
   paidAt: string | null;
-  receivedZec: string | null;
-  payerMarkedPaidAt: string | null;
+  /** USDC delivered to the merchant's wallet. */
+  receivedUsdc: string | null;
+  /** The merchant's Solana wallet this checkout pays. */
   settlementAddress: string;
-  addressReused: boolean;
+  /** The Solana transaction of a direct Solana Pay payment. */
+  solanaPayTx: string | null;
   createdAt: string;
   swaps: SwapDTO[];
 };
@@ -251,7 +250,7 @@ export type PublicInvoiceDTO = {
   description: string | null;
   clientName: string | null;
   clientEmail: string | null;
-  currency: "USD" | "ZEC";
+  currency: Currency;
   amount: string;
   lineItems: LineItem[];
   status: InvoiceStatus;
@@ -267,21 +266,13 @@ export type PublicInvoiceDTO = {
   successUrl: string | null;
   cancelUrl: string | null;
   expiresAt: string | null;
-  /** Present so payers can pay natively from a Zcash wallet. */
-  zecDirect: { address: string; amountZec: string; uri: string } | null;
-  zecPriceUsd: number | null;
-};
-
-export type AddressDTO = {
-  id: string;
-  address: string;
-  label: string | null;
-  orchard: boolean;
-  sapling: boolean;
-  transparent: boolean;
-  isDefault: boolean;
-  usedByInvoice: string | null;
-  createdAt: string;
+  /**
+   * USDC the merchant receives for this checkout, converted from its currency at the live
+   * CoinGecko rate and held for a few minutes. Null when it can't be paid right now.
+   */
+  usdcDue: string | null;
+  /** Pay USDC on Solana directly. Present while the checkout can be paid. */
+  solanaPay: { recipient: string; amount: string; reference: string; uri: string } | null;
 };
 
 export type MeDTO = {
@@ -290,21 +281,19 @@ export type MeDTO = {
   boxPublicKey: string | null;
   displayName: string | null;
   createdAt: string;
-  freshAddresses: number;
-  totalAddresses: number;
+  /** Where USDC is delivered. Payments can't be taken until it's set. */
+  solanaAddress: string | null;
 };
 
 export type StatsDTO = {
-  receivedZec: string;
-  receivedUsdAtSettlement: string;
+  receivedUsdc: string;
   paidCount: number;
   openCount: number;
   processingCount: number;
   openAmountUsd: string;
-  withdrawnZec: string;
-  zecPriceUsd: number | null;
+  convertedUsdc: string;
   /** Daily buckets for the requested range (default 30 days), oldest first. */
-  series: { date: string; zec: string; usd: string; count: number }[];
+  series: { date: string; usd: string; count: number }[];
   /** Top tokens clients paid with, by settled USD value. */
   paidWith: { symbol: string; chain: string; count: number; usd: string }[];
 };
@@ -313,7 +302,7 @@ export type PaymentLinkDTO = {
   id: string;
   title: string;
   description: string | null;
-  currency: "USD" | "ZEC";
+  currency: Currency;
   amountType: "FIXED" | "CUSTOM";
   amount: string | null;
   minAmount: string | null;
@@ -322,7 +311,7 @@ export type PaymentLinkDTO = {
   fields: LinkField[];
   active: boolean;
   createdAt: string;
-  stats: { started: number; paid: number; receivedZec: string; receivedUsd: string };
+  stats: { started: number; paid: number; receivedUsdc: string };
 };
 
 export type PaymentLinkDetailDTO = PaymentLinkDTO & { payments: InvoiceDTO[] };
@@ -331,7 +320,7 @@ export type PublicLinkDTO = {
   id: string;
   title: string;
   description: string | null;
-  currency: "USD" | "ZEC";
+  currency: Currency;
   amountType: "FIXED" | "CUSTOM";
   amount: string | null;
   minAmount: string | null;
@@ -342,7 +331,23 @@ export type PublicLinkDTO = {
   creatorName: string;
   /** Payers seal form responses to this key. */
   boxPublicKey: string | null;
-  zecPriceUsd: number | null;
+  /** CoinGecko: units of the link's currency per USDC (1 for USD). Null if the rate is unavailable. */
+  fiatPerUsdc: number | null;
+};
+
+/** What a token looks like to CoinGecko before a customer pays with it. */
+export type TokenCheckDTO = {
+  symbol: string;
+  priceUsd: number | null;
+  /** USD liquidity across the token's top pools on its chain. Null for native coins. */
+  liquidityUsd: number | null;
+  /** "deep": swaps easily. "ok": fine for this amount. "thin": price may slip. "unknown": no pool data. */
+  verdict: "deep" | "ok" | "thin" | "unknown";
+  /** One plain-language sentence for the payer. */
+  summary: string;
+  /** Solana tokens only: authorities that let the issuer mint more or freeze balances. */
+  mintAuthority: boolean | null;
+  freezeAuthority: boolean | null;
 };
 
 export type LinkCheckoutDTO = { invoice: PublicInvoiceDTO; swap: SwapDTO | null };
@@ -424,7 +429,7 @@ export const v1LineItemSchema = z.object({
 
 export const v1CreateCheckoutSchema = z
   .object({
-    currency: z.enum(["USD", "ZEC"]),
+    currency: z.enum(CURRENCIES),
     /** Total to charge. Give either this or line_items. */
     amount: decimalString.optional(),
     line_items: z.array(v1LineItemSchema).min(1).max(50).optional(),
@@ -452,7 +457,7 @@ export type V1CreateCheckoutInput = z.infer<typeof v1CreateCheckoutSchema>;
 export const v1CreatePaymentLinkSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000).optional(),
-  currency: z.enum(["USD", "ZEC"]),
+  currency: z.enum(CURRENCIES),
   amount_type: z.enum(["fixed", "custom"]),
   amount: decimalString.optional(),
   min_amount: decimalString.optional(),

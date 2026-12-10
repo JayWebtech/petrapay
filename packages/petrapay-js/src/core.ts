@@ -16,7 +16,8 @@ export type PaymentEvent = {
   linkId: string | null;
   status: PaymentStatus;
   amount: string;
-  currency: "USD" | "ZEC";
+  /** The currency the merchant priced in. They receive USDC on Solana. */
+  currency: "USD" | "EUR" | "GBP" | "CAD" | "AUD" | "MYR" | "NGN" | "PHP";
 };
 
 export type CheckoutOptions = {
@@ -39,7 +40,7 @@ export type CheckoutOptions = {
   baseUrl?: string;
   /** The customer started a payment: a checkout now exists. */
   onCreated?: (event: PaymentEvent) => void;
-  /** The customer's payment arrived and is being converted to ZEC. */
+  /** The customer's payment arrived and is being converted to USDC. */
   onProcessing?: (event: PaymentEvent) => void;
   /**
    * The payment completed. Treat this as a signal to update your UI; confirm the payment on your
@@ -146,7 +147,7 @@ export function openCheckout(options: CheckoutOptions): CheckoutHandle {
     if (e.data.type === "payment.created") options.onCreated?.(last);
     else if (e.data.type === "payment.processing") {
       options.onProcessing?.(last);
-      overlay?.setText("Payment received", "Converting to ZEC. You can close the PetraPay window; it finishes on its own.");
+      overlay?.setText("Payment received", "Converting to USDC. You can close the PetraPay window; it finishes on its own.");
     } else if (e.data.type === "payment.paid" && !paid) {
       paid = true;
       options.onSuccess?.(last);

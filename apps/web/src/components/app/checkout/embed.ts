@@ -4,6 +4,8 @@
  * Sites must still confirm a payment server-side (webhook or API) before fulfilling an order.
  */
 
+import type { Currency } from "@petrapay/shared";
+
 export type EmbedEvent = "payment.created" | "payment.processing" | "payment.paid";
 
 export type EmbedPayload = {
@@ -11,7 +13,7 @@ export type EmbedPayload = {
   linkId?: string | null;
   status: string;
   amount: string;
-  currency: "USD" | "ZEC";
+  currency: Currency;
 };
 
 const sent = new Set<string>();

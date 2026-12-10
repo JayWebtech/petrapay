@@ -1,17 +1,17 @@
 "use client";
 
-import { ZEC_ASSET_ID, chainMeta, formatAmount, formatUsd, type AddressDTO, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
-import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown, Lock } from "lucide-react";
+import { USDC_SOLANA_ASSET_ID, chainMeta, formatAmount, formatUsd, shortAddress, type QuotePreviewDTO, type SwapDTO, type TokenDTO } from "@petrapay/shared";
+import { ArrowDown, ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/app/dash/ui";
-import { FieldHint, FieldLabel, TextField, fieldClass } from "@/components/app/field";
+import { useAuth } from "@/components/app/auth-provider";
+import { FieldLabel, TextField, fieldClass } from "@/components/app/field";
 import { useToast } from "@/components/app/toaster";
 import { TokenIcon } from "@/components/app/token-icon";
 import { TokenSelector } from "@/components/app/token-selector";
 import { Loader } from "@/components/motion/loader";
-import { useApi } from "@/hooks/use-api";
 import { useTokens } from "@/hooks/use-tokens";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -20,24 +20,19 @@ export default function WithdrawPage() {
   const toast = useToast();
   const router = useRouter();
   const { tokens } = useTokens();
-  const addresses = useApi<AddressDTO[]>("/addresses");
+  const { me } = useAuth();
 
   const [token, setToken] = useState<TokenDTO | null>(null);
   const [amount, setAmount] = useState("");
   const [recipient, setRecipient] = useState("");
   const [selectorOpen, setSelectorOpen] = useState(false);
-  // Refunds go back to your default shielded address unless you change it.
-  const [refundDraft, setRefundDraft] = useState<string | null>(null);
   const [quote, setQuote] = useState<{ key: string; preview?: QuotePreviewDTO; error?: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const zec = tokens?.find((t) => t.assetId === ZEC_ASSET_ID);
-  const defaultRefund = (addresses.data?.find((a) => a.isDefault) ?? addresses.data?.[0])?.address ?? "";
-  const refundTo = refundDraft ?? defaultRefund;
   const chainName = token ? chainMeta(token.blockchain).name : null;
 
-  const ready = !!token && Number(amount) > 0 && recipient.trim().length > 3 && refundTo.length > 10;
-  const quoteKey = ready ? [token.assetId, amount, recipient.trim(), refundTo].join("|") : null;
+  const ready = !!token && Number(amount) > 0 && recipient.trim().length > 3;
+  const quoteKey = ready ? [token.assetId, amount, recipient.trim()].join("|") : null;
 
   // Debounced dry quote whenever inputs change. Results are tagged with the inputs they belong to.
   useEffect(() => {
@@ -46,7 +41,7 @@ export default function WithdrawPage() {
     const t = window.setTimeout(async () => {
       try {
         const q = await api<QuotePreviewDTO>("/withdrawals/quote", {
-          body: { destinationAsset: token.assetId, recipient: recipient.trim(), amountZec: amount, refundTo, dry: true },
+          body: { destinationAsset: token.assetId, recipient: recipient.trim(), amountUsdc: amount, dry: true },
           signal: ctrl.signal,
         });
         setQuote({ key: quoteKey, preview: q });
@@ -58,7 +53,7 @@ export default function WithdrawPage() {
       ctrl.abort();
       window.clearTimeout(t);
     };
-  }, [quoteKey, token, amount, recipient, refundTo]);
+  }, [quoteKey, token, amount, recipient]);
 
   const currentQuote = quote && quote.key === quoteKey ? quote : null;
   const preview = currentQuote?.preview ?? null;
@@ -70,11 +65,11 @@ export default function WithdrawPage() {
     setSubmitting(true);
     try {
       const swap = await api<SwapDTO>("/withdrawals/quote", {
-        body: { destinationAsset: token.assetId, recipient: recipient.trim(), amountZec: amount, refundTo, dry: false },
+        body: { destinationAsset: token.assetId, recipient: recipient.trim(), amountUsdc: amount, dry: false },
       });
       router.push(`/dashboard/withdrawals/${swap.id}`);
     } catch (err) {
-      toast.error("Couldn't create withdrawal", errorMessage(err));
+      toast.error("Couldn't start conversion", errorMessage(err));
       setSubmitting(false);
     }
   };
@@ -82,9 +77,9 @@ export default function WithdrawPage() {
   return (
     <div className="space-y-8">
       <Link href="/dashboard/withdrawals" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-        <ArrowLeft className="size-4" /> Withdrawals
+        <ArrowLeft className="size-4" /> Conversions
       </Link>
-      <PageHeader title="New withdrawal" description="Swap ZEC from your own wallet to any token on any supported chain. PetraPay never holds funds." />
+      <PageHeader title="Convert USDC" description="Swap USDC from your own Solana wallet to any token on any supported chain. PetraPay never holds funds." />
 
       <div className="max-w-xl space-y-6 rounded-2xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(17,15,36,0.04)] sm:p-6">
         <div>
@@ -100,14 +95,12 @@ export default function WithdrawPage() {
                 className="min-w-0 flex-1 bg-transparent text-3xl font-semibold tracking-tight outline-none tabular placeholder:text-muted-foreground/40"
               />
               <span className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm font-medium">
-                <TokenIcon symbol="ZEC" chain="zec" size={20} /> ZEC
+                <TokenIcon symbol="USDC" chain="sol" size={20} /> USDC
               </span>
             </div>
             <p className="mt-1 flex items-center justify-between text-xs text-muted-foreground tabular">
-              <span>{zec && Number(amount) > 0 ? `≈ ${formatUsd(Number(amount) * zec.priceUsd)}` : "Amount in ZEC"}</span>
-              <span className="inline-flex items-center gap-1">
-                <Lock className="size-3 text-primary" /> from your shielded wallet
-              </span>
+              <span>{Number(amount) > 0 ? `≈ ${formatUsd(amount)}` : "Amount in USDC"}</span>
+              <span>from your Solana wallet</span>
             </p>
           </div>
         </div>
@@ -143,14 +136,14 @@ export default function WithdrawPage() {
             open={selectorOpen}
             onClose={() => setSelectorOpen(false)}
             tokens={tokens ?? []}
-            exclude={[ZEC_ASSET_ID]}
+            exclude={[USDC_SOLANA_ASSET_ID]}
             selectedId={token?.assetId}
             onSelect={setToken}
             title="You receive"
             estimate={(t) => {
-              const zats = Number(amount);
-              if (!zec || !(zats > 0) || !(t.priceUsd > 0)) return null;
-              const n = (zats * zec.priceUsd) / t.priceUsd;
+              const usdc = Number(amount);
+              if (!(usdc > 0) || !(t.priceUsd > 0)) return null;
+              const n = usdc / t.priceUsd;
               return `≈ ${n.toLocaleString("en-US", { maximumFractionDigits: n >= 1 ? 2 : 6 })} ${t.symbol}`;
             }}
           />
@@ -168,30 +161,10 @@ export default function WithdrawPage() {
           hint={token ? `The ${chainName} address that receives the ${token.symbol}. Double-check it: transfers can't be reversed.` : undefined}
         />
 
-        <div>
-          <FieldLabel
-            htmlFor="refund"
-            action={
-              refundDraft !== null && refundDraft !== defaultRefund && defaultRefund ? (
-                <button type="button" onClick={() => setRefundDraft(null)} className="text-xs font-medium text-primary hover:underline">
-                  Reset to default
-                </button>
-              ) : null
-            }
-          >
-            Refund address
-          </FieldLabel>
-          <input
-            id="refund"
-            value={refundTo}
-            onChange={(e) => setRefundDraft(e.target.value.trim())}
-            spellCheck={false}
-            autoComplete="off"
-            placeholder="u1… shielded address"
-            className={cn(fieldClass, "font-mono text-sm")}
-          />
-          <FieldHint>If the swap can&apos;t complete, your ZEC comes back here. Defaults to your default shielded address.</FieldHint>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          If the swap can&apos;t complete, your USDC comes back to your wallet
+          {me?.solanaAddress ? <span className="font-mono"> {shortAddress(me.solanaAddress, 4, 4)}</span> : null}.
+        </p>
 
         <div className="rounded-2xl border border-border bg-[#fafafe] p-4 text-sm">
           {previewing ? (

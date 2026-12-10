@@ -1,11 +1,11 @@
-import { formatAmount, formatUsd, type PaymentLinkDTO } from "@petrapay/shared";
+import { formatMoney, type Currency, type PaymentLinkDTO } from "@petrapay/shared";
 
 export function linkUrl(id: string) {
   if (typeof window === "undefined") return `/l/${id}`;
   return `${window.location.origin}/l/${id}`;
 }
 
-export const money = (currency: "USD" | "ZEC", value: string | number) => (currency === "USD" ? formatUsd(value) : `${formatAmount(value, 8)} ZEC`);
+export const money = (currency: Currency, value: string | number) => formatMoney(value, currency);
 
 type Priced = Pick<PaymentLinkDTO, "currency" | "amountType" | "amount" | "minAmount" | "maxAmount">;
 

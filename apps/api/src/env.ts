@@ -23,6 +23,11 @@ const schema = z
       .optional()
       .transform((v) => v !== "false"),
     POLL_INTERVAL_MS: z.coerce.number().int().min(2000).default(8000),
+    /** Solana RPC used to find direct Solana Pay payments. The public endpoint is rate limited; use a provider URL in production. */
+    SOLANA_RPC_URL: z.string().url().default("https://api.mainnet-beta.solana.com"),
+    /** CoinGecko API: fiat rates for local-currency pricing and token liquidity checks. */
+    COINGECKO_API_KEY: z.string().optional().default(""),
+    COINGECKO_PLAN: z.enum(["demo", "pro"]).default("demo"),
     /**
      * Let webhook URLs use plain http and point at private/loopback addresses. Off unless set, so a
      * merchant-supplied URL can never reach into the server's own network; turn it on for local testing.

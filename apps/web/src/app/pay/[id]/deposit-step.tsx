@@ -118,7 +118,7 @@ export function DepositStep({
         body={
           awaitingFunds
             ? `Send exactly this amount on ${meta.name}. We'll detect it automatically.`
-            : `We've got your ${swap.originSymbol}. It's being swapped and delivered privately to ${invoice.creatorName}.`
+            : `We've got your ${swap.originSymbol}. It's being swapped to USDC and sent to ${invoice.creatorName}.`
         }
       />
 
@@ -240,7 +240,7 @@ export function DepositStep({
       <div className="mt-8 rounded-3xl border border-border bg-white p-5">
         <SwapTracker
           status={swap.status}
-          labels={["Waiting for your payment", "Payment detected", "Swapping to ZEC", `Delivered privately to ${invoice.creatorName}`]}
+          labels={["Waiting for your payment", "Payment detected", "Swapping to USDC", `Delivered to ${invoice.creatorName}`]}
         />
         {swap.originTxs[0] ? (
           <a

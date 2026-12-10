@@ -1,7 +1,7 @@
 // PetraPay data model.
 //
-// The platform is non-custodial: it never holds keys or funds. It stores invoice metadata,
-// the creator's pool of shielded receiving addresses, and a mirror of each 1Click swap's status.
+// The platform is non-custodial: it never holds keys or funds. Merchants are paid in USDC on
+// Solana, straight to their own wallet. It stores invoice metadata and a mirror of each swap's status.
 
 generator client {
   provider = "prisma-client"
@@ -13,19 +13,20 @@ datasource db {
 }
 
 /// A creator is identified only by an ed25519 public key generated in their browser.
-/// No email, password, or wallet address is collected.
+/// No email or password is collected; merchants add the Solana wallet they want USDC sent to.
 model Creator {
   id          String   @id @default(cuid())
   publicKey   String   @unique
   displayName String?
   /// X25519 public key payers encrypt form responses to. The private half never leaves the creator's browser.
   boxPublicKey String?
+  /// The merchant's Solana wallet. USDC is delivered here.
+  solanaAddress String?
   invoiceSeq  Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   sessions  Session[]
-  addresses ShieldedAddress[]
   invoices  Invoice[]
   swaps     Swap[]
   links     PaymentLink[]
@@ -55,28 +56,6 @@ model Session {
   @@index([creatorId])
 }
 
-/// Unified addresses (with an Orchard receiver) that invoices settle to.
-/// Each new invoice takes an unused address so invoices can't be linked to each other
-/// through the recipient field that NEAR Intents' public explorer displays.
-model ShieldedAddress {
-  id             String    @id @default(cuid())
-  creatorId      String
-  creator        Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  address        String
-  label          String?
-  hasOrchard     Boolean
-  hasSapling     Boolean
-  hasTransparent Boolean
-  isDefault      Boolean   @default(false)
-  assignedAt     DateTime?
-  createdAt      DateTime  @default(now())
-
-  invoices Invoice[]
-
-  @@unique([creatorId, address])
-  @@index([creatorId, assignedAt])
-}
-
 enum InvoiceStatus {
   OPEN
   PROCESSING
@@ -93,9 +72,16 @@ enum InvoiceSource {
   POS
 }
 
+/// Currencies merchants price in. Every payment settles in USDC on Solana.
 enum Currency {
   USD
-  ZEC
+  EUR
+  GBP
+  CAD
+  AUD
+  MYR
+  NGN
+  PHP
 }
 
 model Invoice {
@@ -116,14 +102,18 @@ model Invoice {
   currency          Currency
   amount            Decimal       @db.Decimal(30, 8)
   status            InvoiceStatus @default(OPEN)
-  addressId         String
-  address           ShieldedAddress @relation(fields: [addressId], references: [id], onDelete: Restrict)
-  addressReused     Boolean       @default(false)
+  /// The merchant's Solana wallet when the checkout was created.
+  recipient         String
+  /// Solana Pay reference key: finds a direct USDC payment on-chain.
+  payReference      String        @unique
   dueDate           DateTime?
   paidAt            DateTime?
-  receivedZats      BigInt?
-  receivedUsd       Decimal?      @db.Decimal(20, 2)
-  payerMarkedPaidAt DateTime?
+  /// USDC due, converted from `currency` at the CoinGecko rate and held for a while (usdcDueAt).
+  usdcDue           Decimal?      @db.Decimal(20, 6)
+  usdcDueAt         DateTime?
+  receivedUsdc      Decimal?      @db.Decimal(20, 6)
+  /// Signature of a direct Solana Pay payment.
+  solanaPayTx       String?       @unique
   cancelledAt       DateTime?
   /// Set when this invoice was created by a payer through a payment link.
   linkId            String?

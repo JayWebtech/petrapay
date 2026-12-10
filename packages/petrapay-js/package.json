@@ -1,7 +1,7 @@
 {
   "name": "petrapay",
   "version": "0.1.0",
-  "description": "Accept any crypto and settle to shielded Zcash. Drop-in PetraPay checkout button and popup for any website, with React and script-tag builds.",
+  "description": "Accept any crypto and settle to USDC on Solana. Drop-in PetraPay checkout button and popup for any website, with React and script-tag builds.",
   "license": "MIT",
   "author": "Jethro Adamu",
   "homepage": "https://www.petrapay.xyz/docs/sdk",
@@ -13,9 +13,8 @@
   "bugs": "https://github.com/JayWebtech/petrapay/issues",
   "keywords": [
     "petrapay",
-    "zcash",
-    "zec",
-    "shielded",
+    "solana",
+    "solana-pay",
     "crypto",
     "payments",
     "checkout",

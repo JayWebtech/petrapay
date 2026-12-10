@@ -80,7 +80,7 @@ export function RecoveryPhraseCard() {
         <UnlockWithPhrase
           className="mt-4"
           title="Not saved on this device"
-          body="This browser has no copy of your phrase, and the words can't be rebuilt from your keys. If you still have them, enter them once to keep a copy here. If you've lost them, your account still works on this device: keep it signed in, and your funds are always safe in your Zcash wallet."
+          body="This browser has no copy of your phrase, and the words can't be rebuilt from your keys. If you still have them, enter them once to keep a copy here. If you've lost them, your account still works on this device: keep it signed in, and your funds are always safe in your own wallet."
         />
       ) : phrase ? (
         <div className="mt-4">

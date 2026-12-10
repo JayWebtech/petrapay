@@ -1,6 +1,6 @@
 "use client";
 
-import { ZEC_ASSET_ID, type LinkCheckoutDTO, type PublicLinkDTO, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
+import { USDC_SOLANA_ASSET_ID, type LinkCheckoutDTO, type PublicLinkDTO, type QuotePreviewDTO, type TokenDTO } from "@petrapay/shared";
 import { PauseCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -31,7 +31,7 @@ export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; s
   const { tokens } = useTokens();
   const fixed = link.amountType === "FIXED";
   // A valid suggested amount fills in a pay-what-you-want link, so the payer can skip straight to paying.
-  const suggested = !fixed && suggestedAmount ? sanitizeAmount(suggestedAmount, link.currency) : "";
+  const suggested = !fixed && suggestedAmount ? sanitizeAmount(suggestedAmount) : "";
   const prefilled = !!suggested && amountError(link, suggested) === null;
   const needsDetails = (!fixed && !prefilled) || link.fields.length > 0;
   const [step, setStep] = useState<Step>(needsDetails ? "details" : "choose");
@@ -39,9 +39,9 @@ export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; s
   const [values, setValues] = useState<Record<string, string>>({});
   const [token, setToken] = useState<TokenDTO | null>(null);
   const [selectorOpen, setSelectorOpen] = useState(false);
-  const [zecPending, setZecPending] = useState(false);
+  const [solanaPending, setSolanaPending] = useState(false);
 
-  const usd = invoiceUsd({ currency: link.currency, amount, zecPriceUsd: link.zecPriceUsd });
+  const usd = invoiceUsd({ currency: link.currency, amount, fiatPerUsdc: link.fiatPerUsdc });
 
   const pick = (t: TokenDTO) => {
     setToken(t);
@@ -55,17 +55,17 @@ export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; s
     return sealFor(link.boxPublicKey, JSON.stringify({ v: 1, fields } satisfies SealedResponses));
   };
 
-  const checkout = async (body: { method: "token" | "zec"; originAsset?: string; refundTo?: string }) =>
+  const checkout = async (body: { method: "token" | "solana_pay"; originAsset?: string; refundTo?: string }) =>
     api<LinkCheckoutDTO>(`/public/links/${link.id}/checkout`, { body: { amount, responses: await sealedResponses(), ...body } });
 
-  const payWithZec = async () => {
-    setZecPending(true);
+  const payWithSolanaPay = async () => {
+    setSolanaPending(true);
     try {
-      const { invoice } = await checkout({ method: "zec" });
-      router.push(`/pay/${invoice.id}?method=zec`);
+      const { invoice } = await checkout({ method: "solana_pay" });
+      router.push(`/pay/${invoice.id}?method=solana`);
     } catch (err) {
       toast.error("Couldn't start payment", errorMessage(err));
-      setZecPending(false);
+      setSolanaPending(false);
     }
   };
 
@@ -80,7 +80,7 @@ export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; s
           open={selectorOpen}
           onClose={() => setSelectorOpen(false)}
           tokens={tokens ?? []}
-          exclude={[ZEC_ASSET_ID]}
+          exclude={[USDC_SOLANA_ASSET_ID]}
           selectedId={token?.assetId}
           onSelect={pick}
           estimate={(t) => estimateIn(t, usd)}
@@ -123,9 +123,9 @@ export function LinkCheckout({ link, suggestedAmount }: { link: PublicLinkDTO; s
           tokens={tokens}
           onPick={pick}
           onBrowse={() => setSelectorOpen(true)}
-          onZec={payWithZec}
+          onSolanaPay={payWithSolanaPay}
           onBack={needsDetails || !fixed ? () => setStep("details") : undefined}
-          zecPending={zecPending}
+          solanaPayPending={solanaPending}
         />
       )}
     </CheckoutFrame>

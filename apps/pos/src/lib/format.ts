@@ -1,25 +1,39 @@
 import type { Currency } from '../api/types';
 
+/** Symbols shown at the till. */
+export const SYMBOL: Record<Currency, string> = { USD: '$', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$', MYR: 'RM', NGN: '₦', PHP: '₱' };
+
+export const CURRENCY_NAME: Record<Currency, string> = {
+  USD: 'US dollars',
+  EUR: 'Euros',
+  GBP: 'British pounds',
+  CAD: 'Canadian dollars',
+  AUD: 'Australian dollars',
+  MYR: 'Malaysian ringgit',
+  NGN: 'Nigerian naira',
+  PHP: 'Philippine pesos',
+};
+
 export function money(amount: string | number, currency: Currency): string {
   const n = Number(amount);
-  if (currency === 'USD') {
-    return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-  return `${n.toLocaleString('en-US', { maximumFractionDigits: 8 })} ZEC`;
+  return `${SYMBOL[currency]}${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Decimal places the keypad allows for each currency. */
-export const DECIMALS: Record<Currency, number> = { USD: 2, ZEC: 8 };
+/** Decimal places the keypad allows: cents in every currency. */
+export const DECIMALS: Record<Currency, number> = { USD: 2, EUR: 2, GBP: 2, CAD: 2, AUD: 2, MYR: 2, NGN: 2, PHP: 2 };
 
-/** Smallest charge the server accepts. */
-export const MINIMUM: Record<Currency, number> = { USD: 1, ZEC: 0.001 };
+/**
+ * Smallest charge accepted here. Every sale must be worth at least 1 USDC; outside USD that's
+ * checked by the server at the live rate when the customer pays.
+ */
+export const MINIMUM: Record<Currency, number> = { USD: 1, EUR: 0.01, GBP: 0.01, CAD: 0.01, AUD: 0.01, MYR: 0.01, NGN: 0.01, PHP: 0.01 };
 
 /** An amount as it's being typed at the till: grouped, keeping a trailing "." or ".5". */
 export function typedAmount(raw: string, currency: Currency): string {
   const [whole, frac] = (raw || '0').split('.');
   const grouped = Number(whole).toLocaleString('en-US');
   const body = `${grouped}${frac !== undefined ? `.${frac}` : ''}`;
-  return currency === 'USD' ? `$${body}` : `${body} ZEC`;
+  return `${SYMBOL[currency]}${body}`;
 }
 
 /** mm:ss until `iso`, or null once it has passed. */

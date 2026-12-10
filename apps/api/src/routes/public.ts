@@ -2,16 +2,18 @@ import { depositTxSchema, payQuoteSchema } from "@petrapay/shared";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../db.ts";
 import { HttpError, notFound, parseBody } from "../lib/http.ts";
-import { invoiceZats, isPastExpiry, toPublicInvoiceDTO } from "../services/invoices.ts";
+import { checkToken } from "../services/coingecko.ts";
+import { isPastExpiry, toPublicInvoiceDTO } from "../services/invoices.ts";
+import { checkSolanaPay } from "../services/solana-pay.ts";
 import { emitCheckoutEvent } from "../services/webhooks.ts";
-import { confidentiality, getTokens, submitDepositTx } from "../services/oneclick.ts";
+import { confidentiality, getTokens, requireToken, submitDepositTx } from "../services/oneclick.ts";
 import { quoteInvoicePayment } from "../services/payments.ts";
 import { isTerminal, refreshSwap, toSwapDTO } from "../services/swaps.ts";
 /** Payment status is refreshed from 1Click on read if the worker hasn't touched it recently. */
 const STALE_MS = 4_000;
 
 async function loadPayableInvoice(id: string) {
-  const invoice = await prisma.invoice.findUnique({ where: { id }, include: { address: true, creator: true } });
+  const invoice = await prisma.invoice.findUnique({ where: { id }, include: { creator: true } });
   if (!invoice) throw notFound("Invoice not found");
   return invoice;
 }
@@ -24,6 +26,20 @@ export async function publicRoutes(app: FastifyInstance) {
   });
 
   app.get("/config", async () => ({ confidentiality: confidentiality() }));
+
+  /**
+   * CoinGecko's view of a token before a customer pays with it: liquidity (and, on Solana, mint and
+   * freeze authority) in one plain sentence. `amount` is the USDC being paid, for sizing the verdict.
+   */
+  app.get<{ Querystring: { assetId?: string; amount?: string } }>(
+    "/public/token-check",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const token = await requireToken(String(req.query.assetId ?? ""));
+      reply.header("Cache-Control", "public, max-age=120");
+      return checkToken(token, Number(req.query.amount) || 0);
+    },
+  );
 
   app.get<{ Params: { id: string } }>("/public/invoices/:id", async (req) => {
     const invoice = await loadPayableInvoice(req.params.id);
@@ -53,19 +69,10 @@ export async function publicRoutes(app: FastifyInstance) {
       if (!invoice.testMode) throw new HttpError(403, "Only test sales can be paid with a simulated payment.");
       if (invoice.status !== "OPEN") throw new HttpError(409, "This sale isn't waiting for payment.");
       if (isPastExpiry(invoice)) throw new HttpError(409, "This checkout has expired.");
-      let receivedZats: bigint | null = null;
-      let receivedUsd: string | null = invoice.currency === "USD" ? invoice.amount.toString() : null;
-      try {
-        const { zats, zecPriceUsd } = await invoiceZats(invoice);
-        receivedZats = zats;
-        if (!receivedUsd && zecPriceUsd) receivedUsd = ((Number(zats) / 1e8) * zecPriceUsd).toFixed(2);
-      } catch {
-        // No price feed: still mark it paid, without a ZEC figure.
-      }
       const updated = await prisma.invoice.update({
         where: { id: invoice.id },
-        data: { status: "PAID", paidAt: new Date(), receivedZats, receivedUsd },
-        include: { address: true, creator: true },
+        data: { status: "PAID", paidAt: new Date(), receivedUsdc: invoice.amount.toString() },
+        include: { creator: true },
       });
       void emitCheckoutEvent(invoice.id, "checkout.paid");
       return toPublicInvoiceDTO(updated);
@@ -95,15 +102,17 @@ export async function publicRoutes(app: FastifyInstance) {
     },
   );
 
-  /** The payer says they sent ZEC directly. The creator confirms in their wallet and marks it paid. */
+  /**
+   * The payer's page polls this while showing the Solana Pay QR: it looks the checkout's reference up
+   * on-chain right away instead of waiting for the worker's next sweep.
+   */
   app.post<{ Params: { id: string } }>(
-    "/public/invoices/:id/zec-sent",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    "/public/invoices/:id/solana-pay/check",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (req) => {
-      const invoice = await loadPayableInvoice(req.params.id);
-      if (invoice.status !== "OPEN") throw new HttpError(409, "Invoice is not open");
-      await prisma.invoice.update({ where: { id: invoice.id }, data: { payerMarkedPaidAt: new Date() } });
-      return { ok: true };
+      let invoice = await loadPayableInvoice(req.params.id);
+      if (await checkSolanaPay(invoice).catch(() => false)) invoice = await loadPayableInvoice(req.params.id);
+      return toPublicInvoiceDTO(invoice);
     },
   );
 }

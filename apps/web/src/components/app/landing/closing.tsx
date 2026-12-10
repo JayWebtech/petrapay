@@ -48,7 +48,7 @@ export function LandingFooter() {
             <LogoMark className="size-7" /> PetraPay
           </Link>
           <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-            Privacy-first payments for businesses and creators. Cross-chain swaps, privacy by Zcash. Non-custodial by design.
+            Payments for businesses and creators. Any token in, USDC on Solana out. Rates by CoinGecko. Non-custodial by design.
           </p>
         </div>
         <div className="text-sm">
@@ -56,15 +56,15 @@ export function LandingFooter() {
           <ul className="mt-3 space-y-2 text-muted-foreground">
             <li><a href="#flow" className="hover:text-foreground">How it works</a></li>
             <li><a href="#features" className="hover:text-foreground">Features</a></li>
-            <li><a href="#privacy" className="hover:text-foreground">Privacy</a></li>
+            <li><a href="#faq" className="hover:text-foreground">FAQ</a></li>
             <li><Link href="/login" className="hover:text-foreground">Get started</Link></li>
           </ul>
         </div>
         <div className="text-sm">
           <p className="font-medium">Built on</p>
           <ul className="mt-3 space-y-2 text-muted-foreground">
-            <li><a href="https://z.cash" target="_blank" rel="noreferrer" className="hover:text-foreground">Zcash</a></li>
-            <li><a href="https://zashi.app" target="_blank" rel="noreferrer" className="hover:text-foreground">Zashi wallet</a></li>
+            <li><a href="https://solana.com" target="_blank" rel="noreferrer" className="hover:text-foreground">Solana</a></li>
+            <li><a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="hover:text-foreground">CoinGecko API</a></li>
           </ul>
         </div>
       </div>

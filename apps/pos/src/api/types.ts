@@ -1,4 +1,6 @@
-export type Currency = 'USD' | 'ZEC';
+/** Currencies a sale can be priced in. The merchant always receives USDC on Solana. */
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'MYR', 'NGN', 'PHP'] as const;
+export type Currency = (typeof CURRENCIES)[number];
 
 export type SaleStatus = 'OPEN' | 'PROCESSING' | 'PAID' | 'CANCELLED' | 'EXPIRED';
 
@@ -6,8 +8,8 @@ export type SaleStatus = 'OPEN' | 'PROCESSING' | 'PAID' | 'CANCELLED' | 'EXPIRED
 export interface Me {
   merchantName: string;
   deviceName: string;
+  /** False until the merchant adds a Solana wallet in the dashboard. */
   canAcceptPayments: boolean;
-  freshAddresses: number;
   /** Test terminal: its sales can be paid with a simulated payment on the checkout page. */
   testMode: boolean;
 }
@@ -26,9 +28,8 @@ export interface Sale {
   /** PNG data URL of checkoutUrl, sent when the sale is created or asked for with ?qr=1. */
   qrDataUrl: string | null;
   paidWith: { symbol: string; chain: string; amount: string } | null;
-  received: { zec: string; usd: string | null } | null;
-  /** The customer said they paid in shielded ZEC directly; the merchant confirms in the dashboard. */
-  customerReportedZec: boolean;
+  /** USDC delivered to the merchant's Solana wallet. */
+  received: { usdc: string } | null;
   txHash: string | null;
   createdAt: string;
   expiresAt: string | null;

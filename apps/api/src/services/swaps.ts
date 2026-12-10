@@ -1,4 +1,4 @@
-import { TERMINAL_SWAP_STATUSES, type SwapDTO, type SwapStatus, type TxLink } from "@petrapay/shared";
+import { TERMINAL_SWAP_STATUSES, fromBaseUnits, type SwapDTO, type SwapStatus, type TxLink } from "@petrapay/shared";
 import { Prisma, prisma, type Swap, type SwapKind } from "../db.ts";
 import { getStatus, getToken, type GetExecutionStatusResponse, type QuoteResponse } from "./oneclick.ts";
 import { emitCheckoutEvent } from "./webhooks.ts";
@@ -124,22 +124,22 @@ export async function recomputeInvoice(invoiceId: string) {
 
   const settled = invoice.swaps.filter((s) => s.status === "SUCCESS");
   if (settled.length > 0) {
-    let zats = 0n;
-    let usd = 0;
+    // Settled swaps delivered USDC (6 decimals) to the merchant's wallet.
+    let usdc = 0n;
     for (const s of settled) {
       const details = s.swapDetails as SwapDetails | null;
-      zats += BigInt(details?.amountOut ?? s.amountOut);
-      usd += Number(details?.amountOutUsd ?? s.amountOutUsd ?? 0);
+      usdc += BigInt(details?.amountOut ?? s.amountOut);
     }
     const paidAt = settled.map((s) => s.settledAt ?? s.updatedAt).sort((a, b) => a.getTime() - b.getTime())[0]!;
     await prisma.invoice.update({
       where: { id: invoiceId },
-      data: { status: "PAID", paidAt: invoice.paidAt ?? paidAt, receivedZats: zats, receivedUsd: usd.toFixed(2) },
+      data: { status: "PAID", paidAt: invoice.paidAt ?? paidAt, receivedUsdc: fromBaseUnits(usdc, 6) },
     });
     if (invoice.status !== "PAID") await emitCheckoutEvent(invoiceId, "checkout.paid");
     return;
   }
 
+  // A Solana Pay payment already marked it paid; swaps can't undo that.
   if (invoice.status === "CANCELLED" || invoice.status === "PAID" || invoice.status === "EXPIRED") return;
   const inFlight = invoice.swaps.some((s) => ["KNOWN_DEPOSIT_TX", "PROCESSING", "INCOMPLETE_DEPOSIT"].includes(s.status));
   const next = inFlight ? "PROCESSING" : "OPEN";

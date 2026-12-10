@@ -1,7 +1,7 @@
-import { authVerifySchema, boxKeySchema, updateProfileSchema, type MeDTO } from "@petrapay/shared";
+import { authVerifySchema, boxKeySchema, isSolanaAddress, updateProfileSchema, walletSchema, type MeDTO } from "@petrapay/shared";
 import type { FastifyInstance } from "fastify";
 import { prisma, type Creator } from "../db.ts";
-import { parseBody } from "../lib/http.ts";
+import { badRequest, parseBody } from "../lib/http.ts";
 import {
   createChallenge,
   creatorOf,
@@ -12,19 +12,14 @@ import {
   verifyChallenge,
 } from "../services/auth.ts";
 
-async function toMeDTO(creator: Creator): Promise<MeDTO> {
-  const [freshAddresses, totalAddresses] = await Promise.all([
-    prisma.shieldedAddress.count({ where: { creatorId: creator.id, assignedAt: null } }),
-    prisma.shieldedAddress.count({ where: { creatorId: creator.id } }),
-  ]);
+function toMeDTO(creator: Creator): MeDTO {
   return {
     id: creator.id,
     publicKey: creator.publicKey,
     boxPublicKey: creator.boxPublicKey,
     displayName: creator.displayName,
     createdAt: creator.createdAt.toISOString(),
-    freshAddresses,
-    totalAddresses,
+    solanaAddress: creator.solanaAddress,
   };
 }
 
@@ -55,6 +50,14 @@ export async function authRoutes(app: FastifyInstance) {
   app.put("/me/box", { preHandler: requireCreator }, async (req) => {
     const { boxPublicKey } = parseBody(boxKeySchema, req);
     const creator = await prisma.creator.update({ where: { id: creatorOf(req).id }, data: { boxPublicKey } });
+    return toMeDTO(creator);
+  });
+
+  /** Sets the Solana wallet USDC is delivered to. Existing checkouts keep paying the wallet they were created with. */
+  app.put("/me/wallet", { preHandler: requireCreator }, async (req) => {
+    const { solanaAddress } = parseBody(walletSchema, req);
+    if (!isSolanaAddress(solanaAddress)) throw badRequest("That isn't a valid Solana wallet address.");
+    const creator = await prisma.creator.update({ where: { id: creatorOf(req).id }, data: { solanaAddress } });
     return toMeDTO(creator);
   });
 

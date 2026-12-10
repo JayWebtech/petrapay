@@ -42,7 +42,7 @@ export default function InvoicesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Invoices"
-        description="Each invoice settles to its own shielded address."
+        description="Bill in your own currency. Every invoice settles to your wallet as USDC."
         actions={
           <Link href="/dashboard/invoices/new" className="btn-solid h-10 rounded-xl px-4 text-sm font-semibold">
             <Plus className="size-4" /> Create invoice

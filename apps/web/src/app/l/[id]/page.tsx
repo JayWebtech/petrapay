@@ -1,4 +1,4 @@
-import { formatAmount, formatUsd, type PublicLinkDTO } from "@petrapay/shared";
+import { formatMoney, type PublicLinkDTO } from "@petrapay/shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/api";
@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/l/[id]">): Promis
   const { id } = await params;
   const link = await load(id);
   if (!link) return { title: "Payment link not found" };
-  const price = link.amount ? (link.currency === "USD" ? formatUsd(link.amount) : `${formatAmount(link.amount, 8)} ZEC`) : null;
+  const price = link.amount ? formatMoney(link.amount, link.currency) : null;
   return {
     title: `${price ? `${price} · ` : ""}${link.title} · ${link.creatorName}`,
     description: `${link.description ?? link.title}. Pay ${link.creatorName} with USDC, SOL, ETH or 100+ other tokens.`,

@@ -1,16 +1,16 @@
-import { Code2, Link2, Lock, Receipt, Store, Webhook } from "lucide-react";
+import { Code2, Coins, Link2, Receipt, Store, Webhook, Zap } from "lucide-react";
 import { API_V1 } from "@/lib/public-config";
-import { A, C, Callout, Card, CardGroup, Code, H2, H3, List, P, Step, Steps, Table } from "../ui";
+import { A, Callout, Card, CardGroup, Code, H2, H3, List, P, Step, Steps, Table } from "../ui";
 
 export function Introduction() {
   return (
     <>
       <P>
-        PetraPay is a payment gateway for businesses, online stores and creators who want to be paid privately. Your customers pay with whatever they
-        already hold (USDC, ETH, SOL, BTC and 190+ other tokens on many chains), and you receive <strong>shielded ZEC</strong> in the Orchard pool,
-        where your balance and spending stay private.
+        PetraPay is a payment gateway for businesses, online stores and creators. You price in your own currency (US dollars, euros, naira, pesos and
+        more), your customers pay with whatever they already hold (SOL, ETH, BTC, USDT and 190+ other tokens on many chains), and you receive{" "}
+        <strong>USDC on Solana</strong> in your own wallet.
       </P>
-      <P>PetraPay is non-custodial: payments go from the customer straight to your own Zcash wallet. We never hold funds or keys.</P>
+      <P>PetraPay is non-custodial: payments go from the customer straight to your wallet. We never hold funds or keys.</P>
 
       <H2>Ways to get paid</H2>
       <CardGroup>
@@ -33,17 +33,17 @@ export function Introduction() {
         <Card title="Quickstart" href="/docs/quickstart">
           Your first paid checkout in five minutes.
         </Card>
-        <Card title="How it works" href="/docs/concepts">
-          Quotes, settlement and shielded addresses.
+        <Card title="Local currencies" href="/docs/currencies" icon={Coins}>
+          Live CoinGecko rates and token checks.
         </Card>
         <Card title="Webhooks" href="/docs/webhooks" icon={Webhook}>
           Fulfil orders the moment they&apos;re paid.
         </Card>
       </CardGroup>
 
-      <Callout type="tip" title="Private by design">
-        Every payment settles to a fresh shielded address from a pool you supply, so payments can&apos;t be linked to each other on-chain. See the{" "}
-        <A href="/docs/privacy">privacy model</A> for exactly what is and isn&apos;t public.
+      <Callout type="tip" title="Already on Solana?">
+        <Zap className="mr-1 inline size-3.5" /> Customers holding USDC on Solana pay with <strong>Solana Pay</strong>: one scan, no swap, and the
+        checkout marks itself paid as soon as the transaction confirms.
       </Callout>
     </>
   );
@@ -52,7 +52,7 @@ export function Introduction() {
 export function Quickstart() {
   return (
     <>
-      <P>You&apos;ll need a Zcash wallet that gives you unified addresses with an Orchard receiver, such as Zashi.</P>
+      <P>You&apos;ll need a Solana wallet that can hold USDC, such as Phantom, Solflare or Backpack.</P>
       <Steps>
         <Step title="Create your account">
           <P>
@@ -60,22 +60,23 @@ export function Quickstart() {
             no email or password), so write it down somewhere safe.
           </P>
         </Step>
-        <Step title="Add shielded addresses">
+        <Step title="Add your Solana wallet">
           <P>
-            In <strong>Shielded addresses</strong>, paste a few unified addresses from your wallet (they start with <C>u1</C>). In Zashi, tap Receive,
-            copy, and repeat; each time it shows a new address. Every payment uses a fresh one from this pool.
+            In <strong>Wallet</strong>, paste your Solana address or tap <strong>Use my connected wallet</strong>. Every payment arrives there as USDC.
+            Use a wallet you control, not an exchange deposit address.
           </P>
         </Step>
         <Step title="Create something to pay">
           <P>
             Pick whatever fits: an <A href="/docs/invoices">invoice</A>, a <A href="/docs/payment-links">payment link</A>, a sale on your{" "}
-            <A href="/docs/point-of-sale">POS terminal</A>, or a checkout from <A href="/docs/api/checkouts">the API</A>.
+            <A href="/docs/point-of-sale">POS terminal</A>, or a checkout from <A href="/docs/api/checkouts">the API</A>. Price it in any of the{" "}
+            <A href="/docs/currencies">supported currencies</A>.
           </P>
         </Step>
         <Step title="Share it and get paid">
           <P>
-            Send the link or show the QR. Your customer picks a token, sees the exact amount with fees included, and pays from their wallet. A few
-            minutes later the ZEC lands in your wallet, shielded.
+            Send the link or show the QR. Your customer picks a token, sees the exact amount with fees included and a liquidity check, and pays. A few
+            minutes later (seconds with Solana Pay) the USDC lands in your wallet.
           </P>
         </Step>
       </Steps>
@@ -89,12 +90,13 @@ export function Quickstart() {
             code: `curl ${API_V1}/checkouts \\
   -H "Authorization: Bearer pp_sk_..." \\
   -H "Content-Type: application/json" \\
-  -d '{ "currency": "USD", "amount": "25.00", "title": "Order #1001" }'`,
+  -d '{ "currency": "EUR", "amount": "25.00", "title": "Order #1001" }'`,
           },
         ]}
       />
       <P>
-        Continue with the <A href="/docs/api">API overview</A>, or try everything without real money in <A href="/docs/testing">test mode</A>.
+        Continue with the <A href="/docs/api">API overview</A>, add a <A href="/docs/sdk">pay button</A>, or try everything without real money in{" "}
+        <A href="/docs/testing">test mode</A>.
       </P>
     </>
   );
@@ -105,66 +107,61 @@ export function Concepts() {
     <>
       <H2>Checkouts</H2>
       <P>
-        Everything a customer pays (an invoice, a payment-link purchase, a POS sale or an API checkout) is a <strong>checkout</strong>: an amount in USD
-        or ZEC, a hosted payment page, and a status.
+        Everything a customer pays (an invoice, a payment-link purchase, a POS sale or an API checkout) is a <strong>checkout</strong>: an amount in
+        one of your <A href="/docs/currencies">currencies</A>, a hosted payment page, and a status.
       </P>
       <Table
         head={["Status", "Meaning"]}
         rows={[
           ["open", "Waiting for payment."],
-          ["processing", "The customer's payment arrived and is being converted to ZEC."],
-          ["paid", "ZEC was delivered to your shielded address."],
+          ["processing", "The customer's payment arrived and is being converted to USDC."],
+          ["paid", "USDC arrived in your Solana wallet."],
           ["cancelled", "Cancelled by you."],
           ["expired", "Passed its expiry without being paid (API checkouts and POS sales)."],
         ]}
       />
 
-      <H2>Shielded address pool</H2>
+      <H2>Your wallet</H2>
       <P>
-        You give PetraPay a pool of unified addresses from your own wallet. Each checkout takes an unused one, so on-chain observers can&apos;t tell that
-        two payments went to the same merchant. When the pool runs out, PetraPay reuses your default address and flags it in the dashboard, so keep it
-        topped up.
+        You give PetraPay one Solana address. Every checkout pays it, and records which wallet it paid, so changing your wallet later doesn&apos;t
+        affect checkouts already shared.
       </P>
-      <Callout type="note">Only addresses with an Orchard receiver are accepted. Transparent and Sapling-only addresses are rejected.</Callout>
 
-      <H2>Quotes and settlement</H2>
+      <H2>Two ways to pay</H2>
+      <H3>Any token, through the swap network</H3>
       <P>
-        When a customer picks a token, PetraPay requests a <strong>signed quote</strong> from a decentralized swap network: exactly how much of their
-        token to send, fees included, so that you receive the exact ZEC amount of the checkout. PetraPay verifies the quote&apos;s signature and that it
-        pays your address before showing a one-time deposit address.
+        When a customer picks a token, PetraPay first converts the price to USDC at the live <A href="/docs/currencies">CoinGecko rate</A>, then
+        requests a <strong>signed quote</strong> from a decentralized swap network: exactly how much of their token to send, fees included, so you
+        receive the exact USDC amount. PetraPay verifies the quote&apos;s signature and that it pays your wallet before showing a one-time deposit
+        address.
       </P>
       <List ordered>
         <li>The customer sends their token to the one-time deposit address.</li>
-        <li>Market makers swap it into ZEC.</li>
-        <li>ZEC is delivered to your shielded address. The checkout becomes paid.</li>
+        <li>Market makers swap it into USDC on Solana.</li>
+        <li>USDC is delivered to your wallet. The checkout becomes paid.</li>
       </List>
       <P>
         If anything goes wrong (the wrong amount, or a quote that expired), the customer is refunded automatically to the address they gave. Funds never
         sit with PetraPay.
       </P>
 
-      <H3>USD or ZEC pricing</H3>
+      <H3>USDC on Solana, with Solana Pay</H3>
       <P>
-        A <C>USD</C> checkout converts at the ZEC price when the customer requests their quote, so you receive ZEC worth that many dollars. A{" "}
-        <C>ZEC</C> checkout delivers exactly that much ZEC.
+        Customers who already hold USDC on Solana skip the swap. The checkout shows a <strong>Solana Pay</strong> QR (or a one-tap button for browser
+        wallets) that sends USDC straight to your wallet. Each checkout has its own <strong>reference key</strong>, attached to the transaction, so
+        PetraPay finds the payment on-chain and marks the checkout paid automatically, usually within seconds.
       </P>
-
-      <H2>Paying with shielded ZEC directly</H2>
-      <P>
-        Customers who already hold ZEC can pay straight to your shielded address with a ZIP-321 QR. Because shielded transfers are invisible without a
-        viewing key, and PetraPay never asks for one, these payments can&apos;t be detected automatically: the customer taps &quot;I&apos;ve sent
-        it&quot; and you mark the checkout paid after checking your wallet.
-      </P>
+      <Callout type="note">
+        A transfer sent by hand, without the reference, can&apos;t be matched to a checkout. That&apos;s why the checkout shows a QR and a wallet button
+        instead of a copyable address.
+      </Callout>
 
       <H2>Your account</H2>
       <P>
         There&apos;s no email or password. Your account is a key derived from your 12-word recovery phrase and kept in your browser. Lose the phrase and
         nobody, including us, can recover the account. Your funds are always in your own wallet either way.
       </P>
-      <Callout type="tip">
-        <Lock className="mr-1 inline size-3.5" /> Private notes and payment-link form answers are encrypted in the browser, so the server only stores
-        ciphertext.
-      </Callout>
+      <Callout type="tip">Payment-link form answers are encrypted in the browser, so the server only stores ciphertext.</Callout>
     </>
   );
 }
