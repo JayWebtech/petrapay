@@ -79,13 +79,14 @@ android {
 
     namespace "com.petrapay.pos"
     defaultConfig {
-        applicationId "com.petrapay.pos"
+        // Its own id, so the Solana edition installs alongside the Zcash POS app instead of replacing it.
+        applicationId "com.petrapay.pos.sol"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
         // The PetraPay server terminals pair with; overridable per build (-PPETRAPAY_API_URL=…) and at pairing time.
-        buildConfigField "String", "PETRAPAY_API_URL", "\"${project.findProperty('PETRAPAY_API_URL') ?: 'https://api.petrapay.xyz'}\""
+        buildConfigField "String", "PETRAPAY_API_URL", "\"${project.findProperty('PETRAPAY_API_URL') ?: 'https://api-sol.petrapay.xyz'}\""
     }
     buildFeatures {
         buildConfig true
